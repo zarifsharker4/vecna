@@ -115,5 +115,27 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical" />
+
+        <TextView
+            style="@style/Vecna.Section"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:text="Offline models"
+            tools:ignore="HardcodedText" />
+
+        <TextView
+            style="@style/Vecna.Body"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Small models that run on this phone with llama.cpp. No API key and no internet needed once downloaded."
+            tools:ignore="HardcodedText" />
+
+        <LinearLayout
+            android:id="@+id/offlineModelList"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
     </LinearLayout>
 </ScrollView>

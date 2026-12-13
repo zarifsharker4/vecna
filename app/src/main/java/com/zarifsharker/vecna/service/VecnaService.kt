@@ -70,6 +70,8 @@ import com.zarifsharker.vecna.router.MemoryIntentParser
 import com.zarifsharker.vecna.router.PhraseCorrector
 import com.zarifsharker.vecna.router.TaskRouting
 import com.zarifsharker.vecna.util.LatencyTrace
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 import com.zarifsharker.vecna.voice.ReplyStreamer
 import com.zarifsharker.vecna.voice.Kokoro
 import com.zarifsharker.vecna.ui.MainActivity
@@ -110,23 +112,54 @@ class VecnaService : Service() {
     /** The keys the user pasted on the Brain screen. They answer chat first when any are saved. */
     private val brainStore by lazy { BrainStore.forContext(this) }
     private val brainChat by lazy {
-        BrainChat(brainStore, serverKeysProvider = {
-            ArchiveLink.fetchBrainKeys(this).map { sk ->
-                BrainKey(
-                    id = "server:${sk.id}",
-                    key = sk.key,
-                    providerId = sk.providerId,
-                    providerLabel = sk.providerId,
-                    model = sk.model,
-                    models = sk.models,
-                    status = when (sk.status) {
-                        "working" -> BrainStatus.WORKING
-                        "failed" -> BrainStatus.FAILED
-                        else -> BrainStatus.UNTESTED
-                    },
-                )
-            }
-        })
+        BrainChat(
+            store = brainStore,
+            serverKeysProvider = {
+                ArchiveLink.fetchBrainKeys(this).map { sk ->
+                    BrainKey(
+                        id = "server:${sk.id}",
+                        key = sk.key,
+                        providerId = sk.providerId,
+                        providerLabel = sk.providerId,
+                        model = sk.model,
+                        models = sk.models,
+                        status = when (sk.status) {
+                            "working" -> BrainStatus.WORKING
+                            "failed" -> BrainStatus.FAILED
+                            else -> BrainStatus.UNTESTED
+                        },
+                    )
+                }
+            },
+            localModelAnswer = { system, user ->
+                if (!settings.embeddedRuntimeEnabled) return@BrainChat null
+                if (!runtime.isSupported() || !runtime.hasModel()) return@BrainChat null
+                if (!runtime.ensureRunning(30_000)) return@BrainChat null
+                runtime.touch()
+                runCatching {
+                    val body = org.json.JSONObject()
+                        .put("model", com.zarifsharker.vecna.runtime.RuntimeConfig.MODEL_NAME)
+                        .put("messages", org.json.JSONArray().apply {
+                            if (system.isNotBlank()) put(org.json.JSONObject().put("role", "system").put("content", system))
+                            put(org.json.JSONObject().put("role", "user").put("content", user))
+                        })
+                        .put("max_tokens", 1024)
+                    val request = okhttp3.Request.Builder()
+                        .url("http://localhost/v1/chat/completions")
+                        .post(body.toString().toRequestBody("application/json".toMediaType()))
+                        .header("Authorization", "Bearer ${runtime.apiKey()}")
+                        .build()
+                    runtime.client.newCall(request).execute().use { response ->
+                        if (!response.isSuccessful) return@runCatching null
+                        val text = response.body?.string().orEmpty()
+                        val json = org.json.JSONObject(text)
+                        json.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content")
+                    }
+                }.getOrNull()
+            },
+            localModelAvailable = { settings.embeddedRuntimeEnabled && runtime.isSupported() && runtime.hasModel() },
+            localModelLabel = "On-phone model",
+        )
     }
 
     // ---- Tasks: what is running, what was cancelled, what must not run twice ----
@@ -657,7 +690,8 @@ class VecnaService : Service() {
             }
             if (isStale(id)) return AgentResult(false, "Okay, I stopped.")
             history.step(id, "Received the answer from ${reply.providerLabel}.")
-            AgentResult(true, reply.text)
+            val text = if (reply.local) "${reply.text}\n\n${BrainChat.LOCAL_MODEL_WARNING}" else reply.text
+            AgentResult(true, text)
         } catch (e: BrainChat.NoBrain) {
             AgentResult(false, e.message ?: BrainChat.NO_KEYS)
         } catch (e: Exception) {

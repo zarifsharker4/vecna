@@ -19,6 +19,9 @@ import com.zarifsharker.vecna.brain.BrainKey
 import com.zarifsharker.vecna.brain.ArchiveLink
 import com.zarifsharker.vecna.brain.BrainStatus
 import com.zarifsharker.vecna.brain.BrainStore
+import com.zarifsharker.vecna.brain.OfflineModel
+import com.zarifsharker.vecna.brain.OfflineModels
+import com.zarifsharker.vecna.runtime.GgufDownloader
 import com.zarifsharker.vecna.databinding.FragmentBrainBinding
 import com.zarifsharker.vecna.databinding.ItemBrainKeyBinding
 import java.util.UUID
@@ -36,6 +39,8 @@ class BrainFragment : Fragment() {
 
     /** Detection is a network call, so it runs off the main thread. One at a time keeps the list in order. */
     private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "vecna-brain").apply { isDaemon = true } }
+    private val downloadWorker = Executors.newSingleThreadExecutor { r -> Thread(r, "vecna-offline-dl").apply { isDaemon = true } }
+    private val downloaders = mutableMapOf<String, GgufDownloader>()
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, state: Bundle?): View {
         _ui = FragmentBrainBinding.inflate(inflater, container, false)
@@ -146,6 +151,126 @@ class BrainFragment : Fragment() {
         ui.empty.visibility = if (keys.isEmpty()) View.VISIBLE else View.GONE
         ui.keyList.removeAllViews()
         keys.forEach { key -> ui.keyList.addView(row(key)) }
+        renderOfflineModels()
+    }
+
+    private fun offlineModelsDir(): java.io.File =
+        java.io.File(requireContext().filesDir, "models").apply { mkdirs() }
+
+    private fun modelFile(m: OfflineModel): java.io.File = java.io.File(offlineModelsDir(), m.fileName)
+
+    private fun isDownloaded(m: OfflineModel): Boolean =
+        GgufDownloader("https://invalid.example/", modelFile(m)).isComplete()
+
+    private fun renderOfflineModels() {
+        if (_ui == null) return
+        val container = ui.root.let { root ->
+            // find offlineModelList by id
+            root.findViewById<LinearLayout>(R.id.offlineModelList)
+        } ?: return
+        container.removeAllViews()
+        OfflineModels.ALL.forEach { m ->
+            val file = modelFile(m)
+            val downloaded = isDownloaded(m)
+            val row = LinearLayout(requireContext()).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, 8, 0, 8)
+            }
+            val title = TextView(requireContext()).apply {
+                text = "${m.name} · ${m.sizeBytes / 1_000_000} MB"
+                textSize = 14f
+            }
+            val desc = TextView(requireContext()).apply {
+                text = m.description
+                textSize = 12f
+            }
+            val progress = android.widget.ProgressBar(requireContext(), null, android.R.attr.progressBarStyleHorizontal).apply {
+                max = 100
+                visibility = View.GONE
+            }
+            val status = TextView(requireContext()).apply { textSize = 12f }
+            val buttons = LinearLayout(requireContext()).apply { orientation = LinearLayout.HORIZONTAL }
+            val downloadBtn = Button(requireContext()).apply { text = if (downloaded) "Downloaded" else "Download" }
+            val pauseBtn = Button(requireContext()).apply { text = "Pause"; visibility = View.GONE }
+            val cancelBtn = Button(requireContext()).apply { text = "Cancel"; visibility = View.GONE }
+            val deleteBtn = Button(requireContext()).apply { text = "Delete"; visibility = if (downloaded) View.VISIBLE else View.GONE }
+            buttons.addView(downloadBtn)
+            buttons.addView(pauseBtn)
+            buttons.addView(cancelBtn)
+            buttons.addView(deleteBtn)
+            row.addView(title)
+            row.addView(desc)
+            row.addView(progress)
+            row.addView(status)
+            row.addView(buttons)
+            container.addView(row)
+
+            if (downloaded) {
+                status.text = "On phone · ${file.length() / 1_000_000} MB"
+                downloadBtn.isEnabled = false
+            }
+
+            downloadBtn.setOnClickListener {
+                if (isDownloaded(m)) return@setOnClickListener
+                val d = GgufDownloader(m.url, file)
+                downloaders[m.id] = d
+                progress.visibility = View.VISIBLE
+                pauseBtn.visibility = View.VISIBLE
+                cancelBtn.visibility = View.VISIBLE
+                downloadBtn.isEnabled = false
+                status.text = "Downloading…"
+                downloadWorker.execute {
+                    val result = d.download(
+                        onProgress = { done, total ->
+                            val pct = if (total > 0) (done * 100 / total).toInt() else 0
+                            activity?.runOnUiThread {
+                                if (_ui == null) return@runOnUiThread
+                                progress.progress = pct
+                                status.text = "Downloading… $pct%"
+                            }
+                        },
+                        onPhase = { p -> activity?.runOnUiThread { if (_ui != null) status.text = p } },
+                    )
+                    activity?.runOnUiThread {
+                        if (_ui == null) return@runOnUiThread
+                        when (result) {
+                            is GgufDownloader.Result.Ok -> {
+                                progress.visibility = View.GONE
+                                pauseBtn.visibility = View.GONE
+                                cancelBtn.visibility = View.GONE
+                                deleteBtn.visibility = View.VISIBLE
+                                downloadBtn.text = "Downloaded"
+                                status.text = "On phone · ${file.length() / 1_000_000} MB"
+                            }
+                            GgufDownloader.Result.Cancelled -> {
+                                progress.visibility = View.GONE
+                                pauseBtn.visibility = View.GONE
+                                cancelBtn.visibility = View.GONE
+                                downloadBtn.isEnabled = true
+                                status.text = "Paused. Tap Download to resume."
+                            }
+                            is GgufDownloader.Result.Failed -> {
+                                progress.visibility = View.GONE
+                                pauseBtn.visibility = View.GONE
+                                cancelBtn.visibility = View.GONE
+                                downloadBtn.isEnabled = true
+                                status.text = result.reason
+                            }
+                        }
+                    }
+                }
+            }
+            pauseBtn.setOnClickListener { /* pause not fully supported; cancel instead */ }
+            cancelBtn.setOnClickListener {
+                downloaders[m.id]?.cancel()
+            }
+            deleteBtn.setOnClickListener {
+                runCatching { file.delete() }
+                runCatching { java.io.File(file.path + ".ok").delete() }
+                runCatching { java.io.File(file.path + ".part").delete() }
+                renderOfflineModels()
+            }
+        }
     }
 
     private fun row(key: BrainKey): View {
@@ -192,5 +317,6 @@ class BrainFragment : Fragment() {
         super.onDestroyView()
         _ui = null
         worker.shutdownNow()
+        downloadWorker.shutdownNow()
     }
 }
