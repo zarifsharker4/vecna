@@ -1,7 +1,7 @@
 # TODO
 
 Things to improve, roughly in priority order. The main focus right now is **voice output (TTS) speed**:
-how long it takes from "Jarvis has something to say" to "sound comes out of the speaker".
+how long it takes from "Vecna has something to say" to "sound comes out of the speaker".
 
 ## 1. Measure first
 
@@ -19,11 +19,11 @@ how long it takes from "Jarvis has something to say" to "sound comes out of the 
 - [ ] (original note)  `Kokoro.IDLE_UNLOAD_MS` is 2 minutes, so a reply after
       a short pause pays the full model load. Options: make the timeout a setting, keep it loaded while the
       service is in the foreground, or only unload on `onTrimMemory()` instead of a timer.
-- [ ] **Warm up earlier.** `Speaker.warmUp()` is only called in `JarvisService.listen()`. Also call it on the
+- [ ] **Warm up earlier.** `Speaker.warmUp()` is only called in `VecnaService.listen()`. Also call it on the
       wake word itself and when a task starts, so loading overlaps with the user talking / the agent working.
 - [x] **Cache more stock phrases.** (Done: nine short replies added.)
 - [ ] (original note)  Only `"Yes?"`, `"On it."` and the unlock prompt are pre-rendered
-      (`Kokoro.STOCK_PHRASES`). Add the other fixed lines Jarvis says, e.g. `"Sorry, I didn't catch that."`,
+      (`Kokoro.STOCK_PHRASES`). Add the other fixed lines Vecna says, e.g. `"Sorry, I didn't catch that."`,
       `"Okay."`, `"Done."`.
 - [x] **Shorter first chunk.** (Done: `SpeechChunks` and `SpeechPacer`; the first piece is at most 40 characters.)
 - [ ] (original note) Generation is already streamed sentence by sentence (`maxNumSentences = 1`), but a
@@ -39,7 +39,7 @@ how long it takes from "Jarvis has something to say" to "sound comes out of the 
 
 ## 3. Cloud voices
 
-- [x] **Fall back quickly when the provider is slow.** Jarvis gives the provider 1.5 seconds to send
+- [x] **Fall back quickly when the provider is slow.** Vecna gives the provider 1.5 seconds to send
       the first complete audio sample, then cancels the request and speaks locally. Once audio starts,
       the stream can play past the deadline.
 - [ ] **Pre-warm the connection.** `Speaker.warmUp()` does nothing for cloud voices. Open the TLS connection

@@ -1,4 +1,4 @@
-# Contributing to Jarvis
+# Contributing to Vecna
 
 Thanks for helping. Every kind of contribution counts: bug reports, testing on your phone, ideas, documentation, translations and code.
 
@@ -19,7 +19,7 @@ You need:
 
 ```bash
 git clone https://github.com/judejulius/jarvis.git
-cd jarvis
+cd vecna
 ./gradlew assembleDebug
 adb install -r app/build/outputs/apk/debug/app-universal-debug.apk
 ```
@@ -51,7 +51,7 @@ cd ../..
 ./gradlew testDebugUnitTest -Preal
 ```
 
-The real-engine tests also cover conversation: Jarvis's own echo must never interrupt it, talking over it or saying "stop" must, and a follow-up must work without the wake word. To measure wake word accuracy for quiet, far-away speech (about 10 minutes), run `JARVIS_TUNING=1 ./gradlew testDebugUnitTest -Preal --tests '*RealEngineTestTuning*'`.
+The real-engine tests also cover conversation: Vecna's own echo must never interrupt it, talking over it or saying "stop" must, and a follow-up must work without the wake word. To measure wake word accuracy for quiet, far-away speech (about 10 minutes), run `VECNA_TUNING=1 ./gradlew testDebugUnitTest -Preal --tests '*RealEngineTestTuning*'`.
 
 ## Pull requests
 
@@ -67,7 +67,7 @@ The real-engine tests also cover conversation: Jarvis's own echo must never inte
 - Kotlin, following the [official style](https://kotlinlang.org/docs/coding-conventions.html) (`kotlin.code.style=official`).
 - Match the code around you: short functions, clear names, and comments that explain *why* rather than *what*.
 - UI text is plain and friendly, in sentence case ("Turn on", not "ACTIVATE").
-- Nothing on the main thread should block. Voice work runs on the main thread, and agent work runs on the worker thread in `JarvisService`.
+- Nothing on the main thread should block. Voice work runs on the main thread, and agent work runs on the worker thread in `VecnaService`.
 - Catch failures in native or voice code and fall back gracefully. A missing model or engine should never crash the app.
 
 ### Adding an AI provider
@@ -81,9 +81,9 @@ The system prompt and tools live in `agent/PhoneAgent.kt`. The safety rules ther
 
 ### Translating the app
 
-The app's text is in `app/src/main/res/values/strings.xml` (English) and `values-hi/strings.xml` (Hindi). To add a language, copy `values/strings.xml` to `values-<code>/strings.xml` (for example `values-ta` for Tamil) and translate each string. Keep placeholders such as `%1$s` and `%1$d`, and keep `\n` line breaks. Leave "Jarvis", "Hey Jarvis" and example voice commands in English: the wake word and speech recognition only understand English, and spoken replies are English too. Build once: lint fails if any string is missing from your file, and Android 13 and newer then lists the language under *Settings → Apps → Jarvis → Language*.
+The app's text is in `app/src/main/res/values/strings.xml` (English) and `values-hi/strings.xml` (Hindi). To add a language, copy `values/strings.xml` to `values-<code>/strings.xml` (for example `values-ta` for Tamil) and translate each string. Keep placeholders such as `%1$s` and `%1$d`, and keep `\n` line breaks. Leave "Vecna", "Hey Vecna" and example voice commands in English: the wake word and speech recognition only understand English, and spoken replies are English too. Build once: lint fails if any string is missing from your file, and Android 13 and newer then lists the language under *Settings → Apps → Vecna → Language*.
 
-Not translated: what Jarvis says aloud, the status lines it shows while working (they are the same text it speaks), and crash reports.
+Not translated: what Vecna says aloud, the status lines it shows while working (they are the same text it speaks), and crash reports.
 
 ## Commit messages
 
@@ -99,4 +99,4 @@ To sign releases, add these repository secrets: `KEYSTORE_BASE64` (your `.jks` f
 
 ## Licence
 
-Jarvis is licensed under the [GNU General Public License v3.0](LICENSE) (GPL-3.0-only), and the copyright holder also offers it under a separate commercial licence (see [NOTICE](NOTICE)). By sending a contribution, you agree that it is licensed under the GPL-3.0, and you grant the copyright holder, Mohammad Joud Julius, a perpetual, worldwide, royalty-free, non-exclusive, irrevocable right to use, change and license your contribution under other terms, including commercial licences. You keep the copyright in your contribution. Only send work that you have the right to license this way.
+Vecna is licensed under the [GNU General Public License v3.0](LICENSE) (GPL-3.0-only), and the copyright holder also offers it under a separate commercial licence (see [NOTICE](NOTICE)). By sending a contribution, you agree that it is licensed under the GPL-3.0, and you grant the copyright holder, Mohammad Joud Julius, a perpetual, worldwide, royalty-free, non-exclusive, irrevocable right to use, change and license your contribution under other terms, including commercial licences. You keep the copyright in your contribution. Only send work that you have the right to license this way.

@@ -1,3 +1,7 @@
+Vecna is a modified fork of the Jarvis Android assistant by Mohammad Joud
+Julius (https://github.com/judejulius/jarvis). This fork keeps the original
+GPL-3.0 licence and credits the original author.
+
 Jarvis
 Copyright (C) 2026 Mohammad Joud Julius
 
@@ -14,7 +18,7 @@ this program (the LICENSE file). If not, see <https://www.gnu.org/licenses/>.
 
 Commercial licence
 ------------------
-The copyright holder also offers Jarvis under a separate commercial licence,
+The copyright holder also offers Vecna under a separate commercial licence,
 for anyone who wants to use it in a product or service without following the
 terms of the GPL (for example, in a closed-source app). To ask, open an issue
 at https://github.com/judejulius/jarvis.
@@ -50,6 +54,6 @@ other contributors; that code keeps its MIT notice:
     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
     SOFTWARE.
 
-Third-party libraries and models used by Jarvis keep their own licences; see
+Third-party libraries and models used by Vecna keep their own licences; see
 the Acknowledgements section of README.md. All of them are under licences
 compatible with GPL-3.0 (Apache-2.0 and MIT).

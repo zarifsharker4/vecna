@@ -1,14 +1,14 @@
 #!/data/data/com.termux/files/usr/bin/bash
 # Keeps llama-server running: restarts it when it exits or stops answering, with a growing pause between quick crashes.
-# Started inside tmux by start-llama.sh. Settings come from ~/.jarvis/llama.conf. Log: ~/.jarvis/llama.log
-JARVIS_DIR="${JARVIS_DIR:-$HOME/.jarvis}"
+# Started inside tmux by start-llama.sh. Settings come from ~/.vecna/llama.conf. Log: ~/.vecna/llama.log
+VECNA_DIR="${VECNA_DIR:-$HOME/.vecna}"
 # shellcheck disable=SC1091
-[ -f "$JARVIS_DIR/llama.conf" ] && . "$JARVIS_DIR/llama.conf"
-: "${MODEL:=$HOME/jarvis/models/Qwen2.5-1.5B-Instruct-Q4_K_M.gguf}"
+[ -f "$VECNA_DIR/llama.conf" ] && . "$VECNA_DIR/llama.conf"
+: "${MODEL:=$HOME/vecna/models/Qwen2.5-1.5B-Instruct-Q4_K_M.gguf}"
 : "${HOST:=127.0.0.1}" "${PORT:=8080}" "${CTX:=4096}" "${THREADS:=4}" "${PARALLEL:=1}" "${CACHE_RAM:=512}"
 : "${WATCHDOG_GRACE:=90}" "${WATCHDOG_EVERY:=20}"
-LOG="$JARVIS_DIR/llama.log"
-mkdir -p "$JARVIS_DIR"
+LOG="$VECNA_DIR/llama.log"
+mkdir -p "$VECNA_DIR"
 
 # Only pass options this build of llama-server knows, so a missing flag can never cause a crash loop.
 HELP="$(llama-server --help 2>&1)"

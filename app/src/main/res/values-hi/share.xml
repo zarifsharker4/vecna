@@ -1,5 +1,5 @@
 <resources>
-    <string name="share_to_jarvis">जार्विस के साथ साझा करें</string>
+    <string name="share_to_vecna">जार्विस के साथ साझा करें</string>
     <string name="share_passage">साझा किया गया टेक्स्ट</string>
     <string name="share_read">पढ़कर सुनाएँ</string>
     <string name="share_summarize">सारांश बनाएँ</string>

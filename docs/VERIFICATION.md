@@ -24,4 +24,4 @@ produces. llama-server option names used by the runtime (`--api-key`, `--cache-r
 - The Android cross-compile of llama-server, and running it from the app's library folder.
 - The edited `SettingsFragment` and the new layout (resource linking, view-binding generation).
 - Everything on the phone: wake-word reliability and latency, the new microphone mode, Termux/embedded runtime behaviour, calls, contacts permissions, the YouTube action on your YouTube version, streamed speech timing, task interruption flows, Hindi recognition, battery and memory use.
-- **Latency before/after**: not measured. The pipeline is instrumented (`JarvisLatency` stages incl. `firstSpeech`, `JarvisTiming` model first-token time); numbers need a run on the phone.
+- **Latency before/after**: not measured. The pipeline is instrumented (`VecnaLatency` stages incl. `firstSpeech`, `VecnaTiming` model first-token time); numbers need a run on the phone.

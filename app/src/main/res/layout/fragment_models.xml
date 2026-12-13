@@ -16,14 +16,14 @@
         android:paddingBottom="24dp">
 
         <TextView
-            style="@style/Jarvis.PageTitle"
+            style="@style/Vecna.PageTitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/models_title"
             tools:ignore="HardcodedText" />
 
         <TextView
-            style="@style/Jarvis.Body"
+            style="@style/Vecna.Body"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
@@ -40,7 +40,7 @@
         <!-- Empty state -->
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/empty"
-            style="@style/Jarvis.Card"
+            style="@style/Vecna.Card"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:visibility="gone">
@@ -71,7 +71,7 @@
                     tools:ignore="HardcodedText" />
 
                 <TextView
-                    style="@style/Jarvis.Body"
+                    style="@style/Vecna.Body"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
@@ -83,7 +83,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/addButton"
-            style="@style/Jarvis.PrimaryButton"
+            style="@style/Vecna.PrimaryButton"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
@@ -93,7 +93,7 @@
             tools:ignore="HardcodedText" />
 
         <com.google.android.material.card.MaterialCardView
-            style="@style/Jarvis.Card"
+            style="@style/Vecna.Card"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="22dp">
@@ -113,7 +113,7 @@
                     tools:ignore="HardcodedText" />
 
                 <TextView
-                    style="@style/Jarvis.Body"
+                    style="@style/Vecna.Body"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/backup_models_hint"
