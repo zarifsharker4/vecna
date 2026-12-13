@@ -4,12 +4,19 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.app.AlertDialog
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
 import android.widget.ArrayAdapter
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import com.zarifsharker.vecna.R
 import com.zarifsharker.vecna.brain.BrainDetector
 import com.zarifsharker.vecna.brain.BrainKey
+import com.zarifsharker.vecna.brain.ArchiveLink
 import com.zarifsharker.vecna.brain.BrainStatus
 import com.zarifsharker.vecna.brain.BrainStore
 import com.zarifsharker.vecna.databinding.FragmentBrainBinding
@@ -34,6 +41,7 @@ class BrainFragment : Fragment() {
         _ui = FragmentBrainBinding.inflate(inflater, container, false)
         store = BrainStore.forContext(requireContext())
         ui.addKey.setOnClickListener { addKey() }
+        addStatusRow()
         render()
         return ui.root
     }
@@ -80,6 +88,56 @@ class BrainFragment : Fragment() {
         ui.addKey.isEnabled = !busy
         ui.keyField.isEnabled = !busy
         if (busy) ui.statusText.setText(R.string.brain_checking)
+    }
+
+
+    private fun addStatusRow() {
+        val scroll = ui.root as? ScrollView ?: return
+        val container = scroll.getChildAt(0) as? LinearLayout ?: return
+        val status = TextView(requireContext()).apply {
+            id = View.generateViewId()
+            textSize = 12f
+            setPadding(0, 0, 0, 8)
+        }
+        val configure = Button(requireContext()).apply {
+            text = "Link Archive"
+            setOnClickListener { showLinkDialog(status) }
+        }
+        container.addView(status, 0)
+        container.addView(configure, 1)
+        refreshStatus(status)
+    }
+
+    private fun refreshStatus(status: TextView) {
+        val linked = ArchiveLink.isLinked(requireContext())
+        val working = store.all().count { it.status == BrainStatus.WORKING } +
+            ArchiveLink.fetchBrainKeys(requireContext()).count { it.status == "working" }
+        status.text = "Archive: ${if (linked) "linked" else "not linked"} · Brain keys working: $working"
+    }
+
+    private fun showLinkDialog(status: TextView) {
+        val view = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL; setPadding(32, 16, 32, 0) }
+        val endpointField = EditText(requireContext()).apply { hint = "https://...convex.site or .cloud" }
+        val tokenField = EditText(requireContext()).apply { hint = "vc_..." }
+        view.addView(TextView(requireContext()).apply { text = "Archive endpoint URL" })
+        view.addView(endpointField)
+        view.addView(TextView(requireContext()).apply { text = "Link token" })
+        view.addView(tokenField)
+        endpointField.setText(ArchiveLink.endpoint(requireContext()))
+        tokenField.setText(ArchiveLink.token(requireContext()))
+        AlertDialog.Builder(requireContext())
+            .setTitle("Link The Archive")
+            .setView(view)
+            .setPositiveButton("Save") { _, _ ->
+                ArchiveLink.save(requireContext(), endpointField.text.toString(), tokenField.text.toString())
+                refreshStatus(status)
+            }
+            .setNegativeButton("Clear") { _, _ ->
+                ArchiveLink.clear(requireContext())
+                refreshStatus(status)
+            }
+            .setNeutralButton("Cancel", null)
+            .show()
     }
 
     private fun render() {

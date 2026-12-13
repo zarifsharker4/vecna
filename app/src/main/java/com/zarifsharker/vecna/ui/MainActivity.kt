@@ -32,6 +32,7 @@ class MainActivity : AppCompatActivity() {
                 when (item.itemId) {
                     R.id.nav_models -> ModelsFragment()
                     R.id.nav_brain -> BrainFragment()
+                    R.id.nav_permissions -> PermissionsFragment()
                     R.id.nav_settings -> SettingsFragment()
                     else -> HomeFragment()
                 }

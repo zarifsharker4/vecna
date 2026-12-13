@@ -256,6 +256,7 @@
 
     <!-- Brain: API keys -->
     <string name="nav_brain">Brain</string>
+    <string name="nav_permissions">Perms</string>
     <string name="brain_title">Brain</string>
     <string name="brain_intro">Paste any API key. Vecna works out which provider it belongs to, tests it, and keeps it on this phone, encrypted.</string>
     <string name="brain_key_hint">Paste an API key</string>

@@ -51,7 +51,7 @@ class BrainChatTest {
     private fun reply(text: String) = MockResponse().setResponseCode(200)
         .setBody("{\"choices\":[{\"message\":{\"content\":\"$text\"}}]}")
 
-    private fun chat() = BrainChat(store, BrainSender.client(), listOf(provider))
+    private fun chat() = BrainChat(store, { emptyList() }, BrainSender.client(), listOf(provider))
 
     @Test
     fun aRateLimitedKeyHandsOverToTheNextKey() {

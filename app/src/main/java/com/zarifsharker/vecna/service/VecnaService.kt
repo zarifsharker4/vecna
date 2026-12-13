@@ -34,7 +34,11 @@ import com.zarifsharker.vecna.agent.Llm
 import com.zarifsharker.vecna.agent.AgentResult
 import com.zarifsharker.vecna.agent.ChatSession
 import com.zarifsharker.vecna.agent.RateLimited
+import com.zarifsharker.vecna.brain.ArchiveLink
 import com.zarifsharker.vecna.brain.BrainChat
+import com.zarifsharker.vecna.brain.BrainKey
+import com.zarifsharker.vecna.brain.BrainStatus
+import com.zarifsharker.vecna.brain.ServerBrainKey
 import com.zarifsharker.vecna.brain.BrainStore
 import com.zarifsharker.vecna.ai.AiMode
 import com.zarifsharker.vecna.ai.AiRouter
@@ -105,7 +109,25 @@ class VecnaService : Service() {
 
     /** The keys the user pasted on the Brain screen. They answer chat first when any are saved. */
     private val brainStore by lazy { BrainStore.forContext(this) }
-    private val brainChat by lazy { BrainChat(brainStore) }
+    private val brainChat by lazy {
+        BrainChat(brainStore, serverKeysProvider = {
+            ArchiveLink.fetchBrainKeys(this).map { sk ->
+                BrainKey(
+                    id = "server:${sk.id}",
+                    key = sk.key,
+                    providerId = sk.providerId,
+                    providerLabel = sk.providerId,
+                    model = sk.model,
+                    models = sk.models,
+                    status = when (sk.status) {
+                        "working" -> BrainStatus.WORKING
+                        "failed" -> BrainStatus.FAILED
+                        else -> BrainStatus.UNTESTED
+                    },
+                )
+            }
+        })
+    }
 
     // ---- Tasks: what is running, what was cancelled, what must not run twice ----
     private val routines by lazy { RoutineStore(this) }

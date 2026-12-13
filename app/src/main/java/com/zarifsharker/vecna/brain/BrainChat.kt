@@ -9,6 +9,7 @@ import okhttp3.OkHttpClient
  */
 class BrainChat(
     private val store: BrainStore,
+    private val serverKeysProvider: () -> List<BrainKey> = { emptyList() },
     private val client: OkHttpClient = BrainSender.client(),
     private val providers: List<BrainProvider> = BrainProviders.ALL,
 ) {
@@ -18,10 +19,11 @@ class BrainChat(
     /** No saved key produced an answer. [message] is written for the person and points at the Brain screen. */
     class NoBrain(message: String) : Exception(message)
 
-    fun hasKeys(): Boolean = !store.isEmpty()
+    fun hasKeys(): Boolean = serverKeysProvider().isNotEmpty() || !store.isEmpty()
 
     fun ask(system: String, user: String, onStatus: (String) -> Unit = {}): Reply {
-        val keys = store.ordered()
+        val server = serverKeysProvider()
+        val keys = server + store.ordered()
         if (keys.isEmpty()) throw NoBrain(NO_KEYS)
         val reasons = mutableListOf<String>()
         for (key in keys) {
