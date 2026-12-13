@@ -253,4 +253,22 @@
     <string name="about_role_dungeon_master">Dungeon Master — the master account. Full control, and no permission prompts against itself.</string>
     <string name="about_role_master">Master — full use of every feature. Permissions are requested through the system permission layer.</string>
     <string name="about_credit">Vecna is a modified fork of Jarvis by Mohammad Joud Julius, used under the GNU General Public License v3.0.</string>
+
+    <!-- Brain: API keys -->
+    <string name="nav_brain">Brain</string>
+    <string name="brain_title">Brain</string>
+    <string name="brain_intro">Paste any API key. Vecna works out which provider it belongs to, tests it, and keeps it on this phone, encrypted.</string>
+    <string name="brain_key_hint">Paste an API key</string>
+    <string name="brain_add_key">Add key</string>
+    <string name="brain_checking">Testing this key with the providers…</string>
+    <string name="brain_saved_keys">Saved keys</string>
+    <string name="brain_empty">No keys yet. Paste a key from OpenAI, Anthropic, Google Gemini, OpenRouter, Groq, or another OpenAI-compatible service.</string>
+    <string name="brain_model">Model</string>
+    <string name="brain_delete">Delete key</string>
+    <string name="brain_status_working">Working</string>
+    <string name="brain_status_failed">Failed</string>
+    <string name="brain_status_untested">Untested</string>
+    <string name="brain_added">Key added: %1$s</string>
+    <string name="brain_key_short">That key is too short. Paste the whole key.</string>
+    <string name="brain_settings_hint">Your API keys, detected automatically. Vecna answers with them.</string>
 </resources>

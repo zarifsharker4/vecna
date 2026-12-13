@@ -31,6 +31,7 @@ class MainActivity : AppCompatActivity() {
             show(
                 when (item.itemId) {
                     R.id.nav_models -> ModelsFragment()
+                    R.id.nav_brain -> BrainFragment()
                     R.id.nav_settings -> SettingsFragment()
                     else -> HomeFragment()
                 }

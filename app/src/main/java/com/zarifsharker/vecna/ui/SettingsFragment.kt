@@ -36,6 +36,9 @@ class SettingsFragment : Fragment() {
         settings = Settings(requireContext())
         val activity = requireActivity()
 
+        // Brain: the keys Vecna answers with.
+        ui.brainCard.setOnClickListener { (activity as? MainActivity)?.goTo(R.id.nav_brain) }
+
         // Voice
         ui.engineChips.addChoice(getString(R.string.engine_kokoro), "kokoro")
         ui.engineChips.addChoice(getString(R.string.engine_system), "system")

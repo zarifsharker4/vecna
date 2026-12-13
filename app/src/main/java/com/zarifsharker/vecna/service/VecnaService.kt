@@ -34,6 +34,8 @@ import com.zarifsharker.vecna.agent.Llm
 import com.zarifsharker.vecna.agent.AgentResult
 import com.zarifsharker.vecna.agent.ChatSession
 import com.zarifsharker.vecna.agent.RateLimited
+import com.zarifsharker.vecna.brain.BrainChat
+import com.zarifsharker.vecna.brain.BrainStore
 import com.zarifsharker.vecna.ai.AiMode
 import com.zarifsharker.vecna.ai.AiRouter
 import com.zarifsharker.vecna.ai.Endpoints
@@ -100,6 +102,10 @@ class VecnaService : Service() {
     private val runtime by lazy { EmbeddedRuntime.get(this) }
     private val aiRouter by lazy { AiRouter(this, settings, localServer, { runCatching { memoryStore }.getOrNull() }, runtime) }
     @Volatile private var prestarting = false
+
+    /** The keys the user pasted on the Brain screen. They answer chat first when any are saved. */
+    private val brainStore by lazy { BrainStore.forContext(this) }
+    private val brainChat by lazy { BrainChat(brainStore) }
 
     // ---- Tasks: what is running, what was cancelled, what must not run twice ----
     private val routines by lazy { RoutineStore(this) }
@@ -506,6 +512,9 @@ class VecnaService : Service() {
         earlier: List<Pair<String, String>>,
         id: Int
     ): AgentResult {
+        // A saved Brain key answers chat. Working keys are tried in order; a key that fails hands over to the next one.
+        if (runCatching { brainChat.hasKeys() }.getOrDefault(false)) return runBrainTask(task, earlier, id)
+
         // Which models, in which order, depends on the mode (auto / online / offline) and on what is reachable right now.
         val models = aiRouter.plan(task, TaskKind.CHAT)
         if (models.isEmpty()) {
@@ -603,6 +612,37 @@ class VecnaService : Service() {
         return AgentResult(
             false, limitMessage ?: "I couldn't reach any of your AI models. $lastError"
         )
+    }
+
+    /** Chat answered by the saved Brain keys. No phone control: the keys answer talk, they do not act. */
+    private fun runBrainTask(task: String, earlier: List<Pair<String, String>>, id: Int): AgentResult {
+        if (isStale(id)) return AgentResult(false, "Cancelled.")
+        if (locked) return AgentResult(false, UNLOCK_PROMPT)
+        main.post { if (!isStale(id) && !destroyed) update("Thinking with your Brain key…") }
+        val notes = if (settings.shareMemoryWithCloud) settings.personalNotes.trim() else ""
+        val past = earlier.takeLast(6).joinToString("\n") { (asked, replied) ->
+            "The person asked: \"$asked\". You replied: \"$replied\""
+        }
+        val message = buildString {
+            if (notes.isNotEmpty()) append("User notes:\n").append(notes).append("\n\n")
+            if (past.isNotEmpty()) append("Earlier in this conversation:\n").append(past).append("\n\n")
+            append(task)
+        }
+        return try {
+            history.step(id, "Requested an answer from a Brain key.")
+            val reply = brainChat.ask(chatPrompt(settings.speechLanguage), message) { text ->
+                main.post { if (!isStale(id) && !destroyed) update(text) }
+            }
+            if (isStale(id)) return AgentResult(false, "Okay, I stopped.")
+            history.step(id, "Received the answer from ${reply.providerLabel}.")
+            AgentResult(true, reply.text)
+        } catch (e: BrainChat.NoBrain) {
+            AgentResult(false, e.message ?: BrainChat.NO_KEYS)
+        } catch (e: Exception) {
+            // The message points at the Brain screen; no key, address or response body is logged.
+            Log.e(TAG, "a Brain key could not answer")
+            AgentResult(false, BrainChat.NO_KEYS)
+        }
     }
 
     /**
