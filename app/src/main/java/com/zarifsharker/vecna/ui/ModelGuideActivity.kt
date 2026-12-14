@@ -24,68 +24,70 @@ class ModelGuideActivity : AppCompatActivity() {
         val fileMb: Int,
         val ramMb: Int,
         val goodAt: String,
-        val repoUrl: String,
-        val primaryFile: String,
-        val fallbackFile: String,
-    ) {
-        val sizeText: String get() = "$fileMb MB"
-        val ramText: String get() = "$ramMb MB"
+        val downloadUrl: String,
+        val pageUrl: String,
+        val fileName: String,
+    )
+
+    companion object {
+        // Verified against Hugging Face on 2026-12-14. Each downloadUrl is a resolve/main link for an exact file.
+        val MODELS: List<ModelRec> = listOf(
+            ModelRec(
+                "Qwen2.5 0.5B Instruct", 491, 991, "Very small, fast on a weak phone",
+                "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf?download=true",
+                "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF",
+                "qwen2.5-0.5b-instruct-q4_k_m.gguf",
+            ),
+            ModelRec(
+                "Llama 3.2 1B Instruct", 808, 1308, "Short answers, simple tasks",
+                "https://huggingface.co/bartowski/Llama-3.2-1B-Instruct-GGUF/resolve/main/Llama-3.2-1B-Instruct-Q4_K_M.gguf?download=true",
+                "https://huggingface.co/bartowski/Llama-3.2-1B-Instruct-GGUF",
+                "Llama-3.2-1B-Instruct-Q4_K_M.gguf",
+            ),
+            ModelRec(
+                "SmolLM2 1.7B Instruct", 1056, 1556, "Tiny and quick",
+                "https://huggingface.co/bartowski/SmolLM2-1.7B-Instruct-GGUF/resolve/main/SmolLM2-1.7B-Instruct-Q4_K_M.gguf?download=true",
+                "https://huggingface.co/bartowski/SmolLM2-1.7B-Instruct-GGUF",
+                "SmolLM2-1.7B-Instruct-Q4_K_M.gguf",
+            ),
+            ModelRec(
+                "Qwen 2.5 1.5B Instruct", 1117, 1617, "General chat",
+                "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf?download=true",
+                "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF",
+                "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+            ),
+            ModelRec(
+                "Gemma 2 2B Instruct", 1709, 2209, "Stronger, a bit slower",
+                "https://huggingface.co/bartowski/gemma-2-2b-it-GGUF/resolve/main/gemma-2-2b-it-Q4_K_M.gguf?download=true",
+                "https://huggingface.co/bartowski/gemma-2-2b-it-GGUF",
+                "gemma-2-2b-it-Q4_K_M.gguf",
+            ),
+            ModelRec(
+                "Llama 3.2 3B Instruct", 2019, 2519, "Good all-rounder",
+                "https://huggingface.co/bartowski/Llama-3.2-3B-Instruct-GGUF/resolve/main/Llama-3.2-3B-Instruct-Q4_K_M.gguf?download=true",
+                "https://huggingface.co/bartowski/Llama-3.2-3B-Instruct-GGUF",
+                "Llama-3.2-3B-Instruct-Q4_K_M.gguf",
+            ),
+            ModelRec(
+                "Qwen 2.5 3B Instruct", 2105, 2605, "Better reasoning",
+                "https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF/resolve/main/qwen2.5-3b-instruct-q4_k_m.gguf?download=true",
+                "https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF",
+                "qwen2.5-3b-instruct-q4_k_m.gguf",
+            ),
+            ModelRec(
+                "Llama 3.1 8B Instruct", 4921, 5421, "Strong, for a PC",
+                "https://huggingface.co/bartowski/Meta-Llama-3.1-8B-Instruct-GGUF/resolve/main/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf?download=true",
+                "https://huggingface.co/bartowski/Meta-Llama-3.1-8B-Instruct-GGUF",
+                "Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+            ),
+        )
+
+        // Groups by total RAM. Smallest files come first inside each group.
+        val weak: List<ModelRec> = listOf(MODELS[0])
+        val mid: List<ModelRec> = listOf(MODELS[1], MODELS[2], MODELS[3], MODELS[4])
+        val high: List<ModelRec> = listOf(MODELS[5], MODELS[6])
+        val pc: List<ModelRec> = listOf(MODELS[7])
     }
-
-    // Verified against the Hugging Face repositories on 2026-12-14. Only single-file GGUF rows are kept.
-    private val qwen05 = ModelRec(
-        "Qwen2.5 0.5B Instruct", 491, 991, "Very small, fast on a weak phone",
-        "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF",
-        "qwen2.5-0.5b-instruct-q4_k_m.gguf",
-        "qwen2.5-0.5b-instruct-q4_0.gguf",
-    )
-    private val llama1b = ModelRec(
-        "Llama 3.2 1B Instruct", 808, 1308, "Short answers, simple tasks",
-        "https://huggingface.co/bartowski/Llama-3.2-1B-Instruct-GGUF",
-        "Llama-3.2-1B-Instruct-Q4_K_M.gguf",
-        "Llama-3.2-1B-Instruct-Q4_K_S.gguf",
-    )
-    private val smol2 = ModelRec(
-        "SmolLM2 1.7B Instruct", 1056, 1556, "Tiny and quick",
-        "https://huggingface.co/bartowski/SmolLM2-1.7B-Instruct-GGUF",
-        "SmolLM2-1.7B-Instruct-Q4_K_M.gguf",
-        "SmolLM2-1.7B-Instruct-Q4_K_S.gguf",
-    )
-    private val qwen15 = ModelRec(
-        "Qwen 2.5 1.5B Instruct", 1117, 1617, "General chat",
-        "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF",
-        "qwen2.5-1.5b-instruct-q4_k_m.gguf",
-        "qwen2.5-1.5b-instruct-q4_0.gguf",
-    )
-    private val gemma2 = ModelRec(
-        "Gemma 2 2B Instruct", 1709, 2209, "Stronger, a bit slower",
-        "https://huggingface.co/bartowski/gemma-2-2b-it-GGUF",
-        "gemma-2-2b-it-Q4_K_M.gguf",
-        "gemma-2-2b-it-Q4_K_S.gguf",
-    )
-    private val qwen3 = ModelRec(
-        "Qwen 2.5 3B Instruct", 2105, 2605, "Better reasoning",
-        "https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF",
-        "qwen2.5-3b-instruct-q4_k_m.gguf",
-        "qwen2.5-3b-instruct-q4_0.gguf",
-    )
-    private val llama3 = ModelRec(
-        "Llama 3.2 3B Instruct", 2019, 2519, "Good all-rounder",
-        "https://huggingface.co/bartowski/Llama-3.2-3B-Instruct-GGUF",
-        "Llama-3.2-3B-Instruct-Q4_K_M.gguf",
-        "Llama-3.2-3B-Instruct-Q4_K_S.gguf",
-    )
-    private val llama8 = ModelRec(
-        "Llama 3.1 8B Instruct", 4921, 5421, "Strong, for a PC",
-        "https://huggingface.co/bartowski/Meta-Llama-3.1-8B-Instruct-GGUF",
-        "Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
-        "Meta-Llama-3.1-8B-Instruct-Q4_K_S.gguf",
-    )
-
-    private val weak = listOf(qwen05)
-    private val mid = listOf(llama1b, smol2, qwen15, gemma2)
-    private val high = listOf(qwen3, llama3)
-    private val pc = listOf(llama8)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -125,15 +127,15 @@ class ModelGuideActivity : AppCompatActivity() {
             return
         }
 
-        val recommended = when {
-            totalRam <= 3_000_000_000L -> "Qwen2.5 0.5B Instruct"
-            totalRam <= 6_000_000_000L -> "Qwen2.5 0.5B Instruct and Llama 3.2 1B Instruct"
-            else -> "Qwen 2.5 3B Instruct or Llama 3.2 3B Instruct"
-        }
         root.addView(TextView(this).apply {
-            text = "Recommended for this phone: $recommended."
+            text = "Recommended for this phone: Qwen2.5 0.5B Instruct."
             textSize = 14f
-            setPadding(0, 8, 0, 16)
+            setPadding(0, 8, 0, 8)
+        })
+        root.addView(TextView(this).apply {
+            text = "If the download fails, open Model page and download the .gguf file from the Files tab."
+            textSize = 12f
+            setPadding(0, 0, 0, 16)
         })
 
         fun section(title: String, models: List<ModelRec>) {
@@ -141,26 +143,31 @@ class ModelGuideActivity : AppCompatActivity() {
             models.forEach { m ->
                 root.addView(TextView(this).apply { text = m.name; textSize = 14f; setPadding(0, 8, 0, 0) })
                 root.addView(TextView(this).apply {
-                    text = "File size: ${m.sizeText} · RAM needed: ${m.ramText} · Good at: ${m.goodAt}"
+                    text = "File size: ${m.fileMb} MB · RAM needed: ${m.ramMb} MB · Good at: ${m.goodAt}"
                     textSize = 12f
                 })
-                val open = Button(this).apply { text = "Open" }
-                open.setOnClickListener { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(m.repoUrl))) }
-                root.addView(open)
-                val copy = Button(this).apply { text = "Copy file name" }
+                val download = Button(this).apply { text = "Download" }
+                download.setOnClickListener { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(m.downloadUrl))) }
+                root.addView(download)
+                val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                val copy = Button(this).apply { text = "Copy link"; textSize = 12f }
                 copy.setOnClickListener {
                     val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    cm.setPrimaryClip(ClipData.newPlainText("model file name", m.primaryFile))
-                    Toast.makeText(this, "Copied: ${m.primaryFile}", Toast.LENGTH_SHORT).show()
+                    cm.setPrimaryClip(ClipData.newPlainText("model download link", m.downloadUrl))
+                    Toast.makeText(this, "Link copied.", Toast.LENGTH_SHORT).show()
                 }
-                root.addView(copy)
+                val page = Button(this).apply { text = "Model page"; textSize = 12f }
+                page.setOnClickListener { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(m.pageUrl))) }
+                row.addView(copy)
+                row.addView(page)
+                root.addView(row)
                 root.addView(TextView(this).apply {
-                    text = "File to download: ${m.primaryFile} (or ${m.fallbackFile})"
+                    text = "File to look for: ${m.fileName}"
                     textSize = 12f
                     setPadding(0, 4, 0, 0)
                 })
                 root.addView(TextView(this).apply {
-                    text = "Tap Files, find the .gguf file, then use Add model file."
+                    text = "After the download finishes, tap Add model file and pick the .gguf file."
                     textSize = 11f
                     setPadding(0, 0, 0, 8)
                 })
