@@ -24,6 +24,8 @@ import com.zarifsharker.vecna.brain.BrainStatus
 import com.zarifsharker.vecna.brain.BrainStore
 import com.zarifsharker.vecna.brain.OfflineModel
 import com.zarifsharker.vecna.brain.OfflineModels
+import com.zarifsharker.vecna.Settings
+import com.zarifsharker.vecna.runtime.EmbeddedRuntime
 import com.zarifsharker.vecna.runtime.GgufDownloader
 import com.zarifsharker.vecna.databinding.FragmentBrainBinding
 import com.zarifsharker.vecna.ui.AccountActivity
@@ -45,6 +47,8 @@ class BrainFragment : Fragment() {
     private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "vecna-brain").apply { isDaemon = true } }
     private val downloadWorker = Executors.newSingleThreadExecutor { r -> Thread(r, "vecna-offline-dl").apply { isDaemon = true } }
     private val downloaders = mutableMapOf<String, GgufDownloader>()
+    private val modelLoadState = mutableMapOf<String, String>()
+    private val modelLoadError = mutableMapOf<String, String>()
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, state: Bundle?): View {
         _ui = FragmentBrainBinding.inflate(inflater, container, false)
@@ -180,10 +184,11 @@ class BrainFragment : Fragment() {
     private fun renderOfflineModels() {
         if (_ui == null) return
         val container = ui.root.let { root ->
-            // find offlineModelList by id
             root.findViewById<LinearLayout>(R.id.offlineModelList)
         } ?: return
         container.removeAllViews()
+        val settings = Settings(requireContext())
+        val activeId = settings.offlineBrainModelId
         OfflineModels.ALL.forEach { m ->
             val file = modelFile(m)
             val downloaded = isDownloaded(m)
@@ -194,6 +199,10 @@ class BrainFragment : Fragment() {
             val title = TextView(requireContext()).apply {
                 text = "${m.name} · ${m.sizeBytes / 1_000_000} MB"
                 textSize = 14f
+            }
+            val info = TextView(requireContext()).apply {
+                text = "RAM needed: ~${m.ramBytes / 1_000_000} MB" + if (m.id == activeId) " · active brain" else ""
+                textSize = 12f
             }
             val desc = TextView(requireContext()).apply {
                 text = m.description
@@ -209,19 +218,35 @@ class BrainFragment : Fragment() {
             val pauseBtn = Button(requireContext()).apply { text = "Pause"; visibility = View.GONE }
             val cancelBtn = Button(requireContext()).apply { text = "Cancel"; visibility = View.GONE }
             val deleteBtn = Button(requireContext()).apply { text = "Delete"; visibility = if (downloaded) View.VISIBLE else View.GONE }
+            val setBrainBtn = Button(requireContext()).apply {
+                text = if (m.id == activeId) "Active brain" else "Use as brain"
+                isEnabled = downloaded && m.id != activeId
+                visibility = if (downloaded) View.VISIBLE else View.GONE
+            }
             buttons.addView(downloadBtn)
             buttons.addView(pauseBtn)
             buttons.addView(cancelBtn)
             buttons.addView(deleteBtn)
+            buttons.addView(setBrainBtn)
             row.addView(title)
+            row.addView(info)
             row.addView(desc)
             row.addView(progress)
             row.addView(status)
             row.addView(buttons)
             container.addView(row)
 
+            // state for downloaded models
             if (downloaded) {
-                status.text = "On phone · ${file.length() / 1_000_000} MB"
+                val st = modelLoadState.getOrElse(m.id) {
+                    if (m.id == activeId && EmbeddedRuntime.get(requireContext()).health() == com.zarifsharker.vecna.ai.ServerHealth.State.OK) "ready" else "not loaded"
+                }
+                status.text = when (st) {
+                    "ready" -> "Ready · On phone · ${file.length() / 1_000_000} MB"
+                    "loading" -> "Loading…"
+                    "failed" -> "Failed: ${modelLoadError[m.id].orEmpty().ifBlank { "could not load" }}"
+                    else -> "Not loaded · On phone · ${file.length() / 1_000_000} MB"
+                }
                 downloadBtn.isEnabled = false
             }
 
@@ -255,7 +280,8 @@ class BrainFragment : Fragment() {
                                 cancelBtn.visibility = View.GONE
                                 deleteBtn.visibility = View.VISIBLE
                                 downloadBtn.text = "Downloaded"
-                                status.text = "On phone · ${file.length() / 1_000_000} MB"
+                                modelLoadState[m.id] = "not loaded"
+                                status.text = "Not loaded · On phone · ${file.length() / 1_000_000} MB"
                             }
                             GgufDownloader.Result.Cancelled -> {
                                 progress.visibility = View.GONE
@@ -272,6 +298,7 @@ class BrainFragment : Fragment() {
                                 status.text = result.reason
                             }
                         }
+                        renderOfflineModels()
                     }
                 }
             }
@@ -283,7 +310,26 @@ class BrainFragment : Fragment() {
                 runCatching { file.delete() }
                 runCatching { java.io.File(file.path + ".ok").delete() }
                 runCatching { java.io.File(file.path + ".part").delete() }
+                modelLoadState.remove(m.id)
+                if (activeId == m.id) settings.offlineBrainModelId = null
                 renderOfflineModels()
+            }
+            setBrainBtn.setOnClickListener {
+                settings.offlineBrainModelId = m.id
+                modelLoadState[m.id] = "loading"
+                modelLoadError.remove(m.id)
+                renderOfflineModels()
+                Thread {
+                    val rt = EmbeddedRuntime.get(requireContext())
+                    rt.stop("switching model")
+                    val ok = rt.ensureRunning(60_000)
+                    activity?.runOnUiThread {
+                        if (_ui == null) return@runOnUiThread
+                        modelLoadState[m.id] = if (ok) "ready" else "failed"
+                        if (!ok) modelLoadError[m.id] = rt.status.detail.ifBlank { "could not load" }
+                        renderOfflineModels()
+                    }
+                }.start()
             }
         }
     }

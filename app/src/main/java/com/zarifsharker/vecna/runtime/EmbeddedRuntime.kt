@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.SystemClock
 import android.util.Log
 import com.zarifsharker.vecna.Settings
+import com.zarifsharker.vecna.brain.OfflineModels
 import com.zarifsharker.vecna.ai.Connectivity
 import com.zarifsharker.vecna.ai.ServerHealth
 import java.io.File
@@ -77,7 +78,14 @@ class EmbeddedRuntime private constructor(context: Context) {
 
     fun isSupported(): Boolean = binary() != null
 
-    fun modelFile(): File = File(File(app.filesDir, "models"), RuntimeConfig.MODEL_FILE)
+    fun modelFile(): File {
+        val chosen = Settings(app).offlineBrainModelId?.let { OfflineModels.byId(it) }
+        if (chosen != null) {
+            val f = File(File(app.filesDir, "models"), chosen.fileName)
+            if (f.isFile) return f
+        }
+        return File(File(app.filesDir, "models"), RuntimeConfig.MODEL_FILE)
+    }
 
     fun hasModel(): Boolean = GgufDownloader("https://invalid.example/", modelFile()).isComplete()
 

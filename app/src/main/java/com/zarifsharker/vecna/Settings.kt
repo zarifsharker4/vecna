@@ -330,6 +330,11 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("embedded_runtime", true)
         set(v) = prefs.edit().putBoolean("embedded_runtime", v).apply()
 
+    /** Id of the downloaded model chosen as the on-phone brain. Null means the default bundled model. */
+    var offlineBrainModelId: String?
+        get() = prefs.getString("offline_brain_model", null)
+        set(v) = prefs.edit().apply { if (v == null) remove("offline_brain_model") else putString("offline_brain_model", v) }.apply()
+
     /** Random key the app uses to talk to its own model server; no other app knows it. */
     var runtimeApiKey: String
         get() = prefs.getString("runtime_key", "") ?: ""

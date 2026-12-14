@@ -37,6 +37,8 @@ object ArchiveLink {
     private const val PREFS = "vecna_archive"
     private const val KEY_ENDPOINT = "endpoint"
     private const val KEY_TOKEN = "token"
+    private const val KEY_EMAIL = "email"
+    private const val KEY_ROLE = "role"
 
     /** The Archive's Convex HTTP API base URL, used when none was entered by hand. */
     const val DEFAULT_ENDPOINT = "https://dashing-duck-771.convex.site"
@@ -49,13 +51,25 @@ object ArchiveLink {
     fun token(context: Context): String =
         prefs(context).getString(KEY_TOKEN, "").orEmpty().trim()
 
+    fun email(context: Context): String =
+        prefs(context).getString(KEY_EMAIL, "").orEmpty().trim()
+
+    fun role(context: Context): String =
+        prefs(context).getString(KEY_ROLE, "").orEmpty().trim().ifBlank { "member" }
+
     fun isLinked(context: Context): Boolean =
         token(context).isNotBlank()
 
     fun save(context: Context, endpoint: String, token: String) {
+        saveAccount(context, endpoint, token, email(context), role(context))
+    }
+
+    fun saveAccount(context: Context, endpoint: String, token: String, email: String = "", role: String = "") {
         prefs(context).edit()
             .putString(KEY_ENDPOINT, endpoint.trim())
             .putString(KEY_TOKEN, token.trim())
+            .putString(KEY_EMAIL, email.trim())
+            .putString(KEY_ROLE, role.trim())
             .apply()
     }
 
@@ -67,7 +81,7 @@ object ArchiveLink {
         if (!isLinked(context)) return emptyList()
         val url = endpoint(context).trimEnd('/') + "/vecna/link"
         val body = JSONObject().put("op", "brainKeys").toString()
-        val response = post(url, body, token(context)) ?: return emptyList()
+        val response = post(context, url, body, token(context)) ?: return emptyList()
         val keys = response.optJSONArray("keys") ?: return emptyList()
         val out = mutableListOf<ServerBrainKey>()
         for (i in 0 until keys.length()) {
@@ -98,7 +112,7 @@ object ArchiveLink {
             .put("capability", capability)
             .put("summary", summary)
             .toString()
-        val response = post(url, body, token(context))
+        val response = post(context, url, body, token(context))
             ?: return CapabilityResult.Error("Archive could not be reached.")
         if (response.optBoolean("ok", false)) {
             return CapabilityResult.Granted(response.optString("approvalId").ifBlank { null })
@@ -121,14 +135,14 @@ object ArchiveLink {
             .put("op", "approval")
             .put("approvalId", approvalId)
             .toString()
-        val response = post(url, body, token(context)) ?: return "error"
+        val response = post(context, url, body, token(context)) ?: return "error"
         return response.optJSONObject("approval")?.optString("status") ?: "error"
     }
 
     private fun prefs(context: Context): SharedPreferences =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    private fun post(url: String, body: String, token: String): JSONObject? {
+    private fun post(context: Context, url: String, body: String, token: String): JSONObject? {
         var connection: HttpURLConnection? = null
         return try {
             connection = (URL(url).openConnection() as HttpURLConnection).apply {
@@ -141,6 +155,18 @@ object ArchiveLink {
             }
             connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
             val code = connection.responseCode
+            if (code == 401) {
+                clear(context)
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    try {
+                        val i = android.content.Intent(context.applicationContext, com.zarifsharker.vecna.ui.AccountActivity::class.java)
+                            .putExtra(com.zarifsharker.vecna.ui.AccountActivity.EXTRA_GATE, true)
+                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                        context.applicationContext.startActivity(i)
+                    } catch (_: Exception) { }
+                }
+                return null
+            }
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
             val text = BufferedReader(InputStreamReader(stream, Charsets.UTF_8)).use { it.readText() }
             JSONObject(text)

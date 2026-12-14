@@ -17,6 +17,8 @@ data class OfflineModel(
     val url: String,
     val fileName: String,
     val description: String = "",
+    /** Rough RAM needed to run this model on the phone. */
+    val ramBytes: Long = sizeBytes + 500_000_000L,
 )
 
 /** The list of small, phone-sized models offered on the Brain screen. */
@@ -31,6 +33,7 @@ object OfflineModels {
             url = "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf",
             fileName = "qwen2.5-1.5b-instruct-q4_k_m.gguf",
             description = "General chat. About 1.1 GB.",
+            ramBytes = 1_500_000_000L,
         ),
         OfflineModel(
             id = "llama-3.2-1b",
@@ -39,6 +42,7 @@ object OfflineModels {
             url = "https://huggingface.co/bartowski/Llama-3.2-1B-Instruct-GGUF/resolve/main/Llama-3.2-1B-Instruct-Q4_K_M.gguf",
             fileName = "llama-3.2-1b-instruct-q4_k_m.gguf",
             description = "Small and fast. About 0.8 GB.",
+            ramBytes = 1_100_000_000L,
         ),
         OfflineModel(
             id = "gemma-2-2b",
@@ -47,6 +51,7 @@ object OfflineModels {
             url = "https://huggingface.co/bartowski/gemma-2-2b-it-GGUF/resolve/main/gemma-2-2b-it-Q4_K_M.gguf",
             fileName = "gemma-2-2b-it-q4_k_m.gguf",
             description = "Stronger, a bit slower. About 1.6 GB.",
+            ramBytes = 2_100_000_000L,
         ),
         OfflineModel(
             id = "smollm2-1.7b",
@@ -55,6 +60,7 @@ object OfflineModels {
             url = "https://huggingface.co/bartowski/SmolLM2-1.7B-Instruct-GGUF/resolve/main/SmolLM2-1.7B-Instruct-Q4_K_M.gguf",
             fileName = "smollm2-1.7b-instruct-q4_k_m.gguf",
             description = "Tiny and quick. About 1.0 GB.",
+            ramBytes = 1_300_000_000L,
         ),
     )
 

@@ -62,6 +62,17 @@
                     android:layout_height="wrap_content"
                     android:text="Vecna"
                     tools:ignore="HardcodedText" />
+
+                <TextView
+                    android:id="@+id/accountStatus"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Connect your account"
+                    android:textColor="@color/text_dim"
+                    android:textSize="12sp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    tools:ignore="HardcodedText" />
             </LinearLayout>
 
             <TextView

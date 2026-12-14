@@ -26,6 +26,9 @@ import com.zarifsharker.vecna.ui.RoutinesActivity
 import com.zarifsharker.vecna.memory.MemoryActivity
 import com.zarifsharker.vecna.databinding.FragmentHomeBinding
 import com.zarifsharker.vecna.ui.MainActivity
+import com.zarifsharker.vecna.ui.AccountActivity
+import com.zarifsharker.vecna.brain.ArchiveLink
+import com.zarifsharker.vecna.brain.Account
 import com.zarifsharker.vecna.service.VecnaService
 import com.zarifsharker.vecna.service.VecnaService.Companion.Phase
 
@@ -161,10 +164,37 @@ class HomeFragment : Fragment() {
         val primary = settings.primary()
         ui.modelPill.text = primary?.name ?: getString(R.string.add_a_model)
 
+        refreshAccount()
+
         val missing = Setup.remaining(ctx).filter { it.required }.map { getString(it.title).lowercase() } +
             (if (primary == null) listOf(getString(R.string.setup_needs_model)) else emptyList())
         ui.setupBanner.visibility = if (missing.isEmpty()) View.GONE else View.VISIBLE
         ui.setupBannerText.text = getString(R.string.setup_banner, missing.joinToString(", "))
+    }
+
+    private fun refreshAccount() {
+        val tv = _ui?.root?.findViewById<TextView>(R.id.accountStatus) ?: return
+        val linked = ArchiveLink.isLinked(requireContext())
+        if (linked) {
+            val email = ArchiveLink.email(requireContext())
+            val role = ArchiveLink.role(requireContext())
+            tv.text = if (email.isNotBlank()) "$email · $role" else "Signed in"
+            tv.setOnClickListener {
+                android.app.AlertDialog.Builder(requireContext())
+                    .setTitle("Account")
+                    .setMessage("Sign out of $email?")
+                    .setPositiveButton("Sign out") { _, _ ->
+                        Thread { Account.signOut(requireContext()) }.start()
+                        refreshAccount()
+                        Toast.makeText(requireContext(), "Signed out.", Toast.LENGTH_SHORT).show()
+                    }
+                    .setNegativeButton("Cancel", null)
+                    .show()
+            }
+        } else {
+            tv.text = "Connect your account"
+            tv.setOnClickListener { startActivity(Intent(requireContext(), AccountActivity::class.java)) }
+        }
     }
 
     private fun viewOrNull(): View? = _ui?.root

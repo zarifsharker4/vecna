@@ -27,12 +27,14 @@ object Account {
             .put("email", email.trim())
             .put("pin", pin.trim())
             .toString()
-        val response = post(accountUrl(context), body, "")
+        val response = post(context, accountUrl(context), body, "")
             ?: return SignInResult(false, message = "Could not reach The Archive.")
         return if (response.optBoolean("ok", false)) {
             val token = response.optString("token", "")
             if (token.isNotBlank()) {
-                ArchiveLink.save(context, endpoint(context), token)
+                val email = response.optString("email", email.trim())
+                val role = response.optString("role", "member")
+                ArchiveLink.saveAccount(context, endpoint(context), token, email, role)
                 SignInResult(true, token = token)
             } else {
                 SignInResult(false, message = response.optString("message", "Sign-in failed."))
@@ -44,7 +46,7 @@ object Account {
         }
     }
 
-    /** Returns true if the stored token is still valid. */
+    /** Returns true if the stored token is still valid. Network failure keeps the session. */
     fun verify(context: Context): Boolean {
         val token = ArchiveLink.token(context)
         if (token.isBlank()) return false
@@ -52,8 +54,16 @@ object Account {
             .put("op", "verify")
             .put("token", token)
             .toString()
-        val response = post(accountUrl(context), body, token) ?: return false
-        return response.optBoolean("ok", false)
+        val response = post(context, accountUrl(context), body, token)
+        if (response == null) return true // network failure: keep session
+        if (!response.optBoolean("ok", false)) {
+            // 401 already handled in post(); treat as expired
+            return false
+        }
+        val email = response.optString("email", ArchiveLink.email(context))
+        val role = response.optString("role", ArchiveLink.role(context))
+        ArchiveLink.saveAccount(context, ArchiveLink.endpoint(context), token, email, role)
+        return true
     }
 
     /** Revokes the token on the server and clears it on the phone. */
@@ -64,12 +74,12 @@ object Account {
                 .put("op", "signOut")
                 .put("token", token)
                 .toString()
-            post(accountUrl(context), body, token)
+            post(context, accountUrl(context), body, token)
         }
         ArchiveLink.clear(context)
     }
 
-    private fun post(url: String, body: String, token: String): JSONObject? {
+    private fun post(context: Context, url: String, body: String, token: String): JSONObject? {
         var connection: HttpURLConnection? = null
         return try {
             connection = (URL(url).openConnection() as HttpURLConnection).apply {
@@ -82,6 +92,18 @@ object Account {
             }
             connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
             val code = connection.responseCode
+            if (code == 401) {
+                ArchiveLink.clear(context)
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    try {
+                        val i = android.content.Intent(context.applicationContext, com.zarifsharker.vecna.ui.AccountActivity::class.java)
+                            .putExtra(com.zarifsharker.vecna.ui.AccountActivity.EXTRA_GATE, true)
+                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                        context.applicationContext.startActivity(i)
+                    } catch (_: Exception) { }
+                }
+                return null
+            }
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
             val text = BufferedReader(InputStreamReader(stream, Charsets.UTF_8)).use { it.readText() }
             JSONObject(text)
