@@ -2,6 +2,7 @@ package com.zarifsharker.vecna.ui
 
 import android.content.Context
 import android.graphics.Bitmap
+import com.zarifsharker.vecna.R
 import android.graphics.BitmapFactory
 import java.io.File
 import java.io.FileOutputStream
@@ -19,12 +20,11 @@ object ProfilePicture {
 
     fun load(context: Context): Bitmap? {
         val f = file(context)
-        if (!f.exists()) return null
-        return try {
-            BitmapFactory.decodeFile(f.absolutePath)
-        } catch (_: Exception) {
-            null
+        if (f.exists()) {
+            runCatching { BitmapFactory.decodeFile(f.absolutePath) }?.getOrNull()?.let { return it }
         }
+        // Fall back to Zarif's own picture so an avatar is never blank.
+        return runCatching { BitmapFactory.decodeResource(context.resources, R.drawable.vecna_avatar) }.getOrNull()
     }
 
     /** Resizes to fit within MAX_SIDE and saves as JPEG. Returns true on success. */

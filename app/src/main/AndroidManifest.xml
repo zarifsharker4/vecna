@@ -65,6 +65,7 @@
         <activity android:name=".ui.OnboardingActivity" android:exported="false" />
         <activity android:name=".ui.AccountActivity" android:exported="false" />
         <activity android:name=".ui.CropActivity" android:exported="false" />
+        <activity android:name=".ui.ModelGuideActivity" android:exported="false" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

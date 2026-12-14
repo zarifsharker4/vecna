@@ -45,6 +45,8 @@ class ChatFragment : Fragment() {
                 val m = messages[position]
                 val bubble = holder.itemView.findViewById<TextView>(R.id.bubble)
                 val time = holder.itemView.findViewById<TextView>(R.id.time)
+                val avatar = holder.itemView.findViewById<android.widget.ImageView>(R.id.avatar)
+                avatar?.setImageBitmap(com.zarifsharker.vecna.ui.ProfilePicture.load(requireContext()))
                 bubble.text = m.text
                 time.text = m.time
                 val row = holder.itemView as android.widget.LinearLayout

@@ -60,6 +60,33 @@ class ScreenshotTest {
     }
 
     @Test
+    fun modelGuide() {
+        ActivityScenario.launch(ModelGuideActivity::class.java).use { scenario ->
+            scenario.onActivity { a -> capturePage(a, "model_guide") }
+        }
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w320dp-h568dp-mdpi")
+    fun smallPhone() {
+        withModels()
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { a ->
+                a.goTo(R.id.nav_home)
+                ShadowLooper.idleMainLooper()
+                a.findViewById<ArcReactorView?>(R.id.reactor)?.animate = false
+                capturePage(a, "home_small")
+                a.goTo(R.id.nav_brain)
+                ShadowLooper.idleMainLooper()
+                capturePage(a, "brain_small")
+            }
+        }
+        ActivityScenario.launch(ModelGuideActivity::class.java).use { scenario ->
+            scenario.onActivity { a -> capturePage(a, "model_guide_small") }
+        }
+    }
+
+    @Test
     fun cloudVoiceSettings() {
         withModels().voiceEngine = "elevenlabs"
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->

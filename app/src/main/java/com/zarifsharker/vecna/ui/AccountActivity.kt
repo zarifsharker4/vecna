@@ -10,6 +10,7 @@ import com.zarifsharker.vecna.R
 import com.zarifsharker.vecna.brain.Account
 import com.zarifsharker.vecna.brain.ArchiveLink
 import com.zarifsharker.vecna.databinding.ActivityAccountBinding
+import com.zarifsharker.vecna.ui.ProfilePicture
 import java.util.concurrent.Executors
 
 class AccountActivity : AppCompatActivity() {
@@ -22,6 +23,8 @@ class AccountActivity : AppCompatActivity() {
         ui = ActivityAccountBinding.inflate(layoutInflater)
         setContentView(ui.root)
         ui.root.padForSystemBars()
+        val bmp = ProfilePicture.load(this)
+        ui.accountAvatar.setImageBitmap(bmp)
 
         ui.noAccountText.setOnClickListener {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://thearchiveapp.vercel.app")))
