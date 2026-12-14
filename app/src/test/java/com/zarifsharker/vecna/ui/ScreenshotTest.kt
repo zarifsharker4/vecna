@@ -49,7 +49,7 @@ class ScreenshotTest {
         withModels()
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { a ->
-                for ((tab, name) in listOf(R.id.nav_home to "home", R.id.nav_models to "models", R.id.nav_settings to "settings")) {
+                for ((tab, name) in listOf(R.id.nav_home to "home", R.id.nav_chat to "chat", R.id.nav_brain to "brain", R.id.nav_settings to "settings")) {
                     a.goTo(tab)
                     ShadowLooper.idleMainLooper()
                     a.findViewById<ArcReactorView?>(R.id.reactor)?.animate = false

@@ -62,7 +62,7 @@ class AppFlowTest {
         settings.saveProfile(ModelProfile(name = "Claude", providerId = "anthropic", baseUrl = "https://api.anthropic.com", apiKey = "k", model = "claude-opus-5-5"))
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
-                for (tab in listOf(R.id.nav_models, R.id.nav_settings, R.id.nav_home)) {
+                for (tab in listOf(R.id.nav_brain, R.id.nav_settings, R.id.nav_home)) {
                     activity.goTo(tab)
                     ShadowLooper.idleMainLooper()
                 }
@@ -133,10 +133,10 @@ class AppFlowTest {
     @Test
     fun notificationIntentOpensRequestedTab() {
         settings.onboarded = true
-        val intent = Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_TAB, R.id.nav_models)
+        val intent = Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_TAB, R.id.nav_brain)
         ActivityScenario.launch<MainActivity>(intent).use { scenario ->
             scenario.onActivity { a ->
-                assertEquals(R.id.nav_models, a.findViewById<com.google.android.material.bottomnavigation.BottomNavigationView>(R.id.nav).selectedItemId)
+                assertEquals(R.id.nav_brain, a.findViewById<com.google.android.material.bottomnavigation.BottomNavigationView>(R.id.nav).selectedItemId)
             }
         }
     }

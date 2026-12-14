@@ -88,11 +88,11 @@ class HomeFragment : Fragment() {
             refresh()
         }
         ui.crashDismiss.setOnClickListener { CrashReporter.dismiss(requireContext()); refresh() }
-        ui.modelPill.setOnClickListener { (activity as? MainActivity)?.goTo(R.id.nav_models) }
+        ui.modelPill.setOnClickListener { (activity as? MainActivity)?.goTo(R.id.nav_brain) }
         ui.setupBanner.setOnClickListener {
             val needsModel = settings.primary() == null
             val needsPermissions = Setup.remaining(requireContext()).any { it.required }
-            (activity as? MainActivity)?.goTo(if (needsModel && !needsPermissions) R.id.nav_models else R.id.nav_settings)
+            (activity as? MainActivity)?.goTo(if (needsModel && !needsPermissions) R.id.nav_brain else R.id.nav_settings)
         }
 
         // Profile avatar.
@@ -115,18 +115,18 @@ class HomeFragment : Fragment() {
         VecnaService.statusListener = { if (_ui != null) refresh() }
         refresh()
         refreshAvatar()
-        startAvatarBreathe()
+
     }
 
     override fun onPause() {
         super.onPause()
         VecnaService.statusListener = null
-        stopAvatarBreathe()
+
     }
 
     override fun onDestroyView() {
         super.onDestroyView()
-        stopAvatarBreathe()
+
         _ui = null
     }
 
@@ -211,11 +211,7 @@ class HomeFragment : Fragment() {
         }
         photo.visibility = View.VISIBLE
         initial.visibility = View.GONE
-        if (!avatarFadedIn) {
-            avatarFadedIn = true
-            photo.alpha = 0f
-            photo.animate().alpha(1f).setDuration(600).start()
-        }
+        photo.alpha = 1f
     }
 
     private fun startAvatarBreathe() {

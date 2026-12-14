@@ -38,14 +38,14 @@ class MainActivity : AppCompatActivity() {
         ui = ActivityMainBinding.inflate(layoutInflater)
         setContentView(ui.root)
         ui.root.padForSystemBars()
+        val nav = ui.nav as com.google.android.material.navigation.NavigationBarView
         // The root already keeps clear of the navigation bar, so the bottom bar mustn't add its own padding.
-        ViewCompat.setOnApplyWindowInsetsListener(ui.nav) { _, insets -> insets }
-        ui.nav.setOnItemSelectedListener { item ->
+        ViewCompat.setOnApplyWindowInsetsListener(nav) { _, insets -> insets }
+        nav.setOnItemSelectedListener { item ->
             show(
                 when (item.itemId) {
-                    R.id.nav_models -> ModelsFragment()
+                    R.id.nav_chat -> ChatFragment()
                     R.id.nav_brain -> BrainFragment()
-                    R.id.nav_permissions -> PermissionsFragment()
                     R.id.nav_settings -> SettingsFragment()
                     else -> HomeFragment()
                 }
@@ -53,13 +53,13 @@ class MainActivity : AppCompatActivity() {
             true
         }
         if (savedInstanceState == null) {
-            ui.nav.selectedItemId = intent.getIntExtra(EXTRA_TAB, R.id.nav_home)
+            nav.selectedItemId = intent.getIntExtra(EXTRA_TAB, R.id.nav_home)
             // Ask for anything Android lets an app request directly, every time it's missing.
             if (!Setup.isDone(this, Setup.Item.MICROPHONE)) requestPermissions(Setup.PERMISSIONS, 1)
         }
     }
 
-    fun goTo(tabId: Int) { ui.nav.selectedItemId = tabId }
+    fun goTo(tabId: Int) { (ui.nav as com.google.android.material.navigation.NavigationBarView).selectedItemId = tabId }
 
     private fun show(fragment: Fragment) {
         supportFragmentManager.beginTransaction().replace(R.id.pages, fragment).commit()
