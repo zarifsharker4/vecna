@@ -1,19 +1,31 @@
 package com.zarifsharker.vecna.ui
 
+import android.Manifest
 import android.content.Intent
-import android.content.res.ColorStateList
+import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.content.res.ColorStateList
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import android.widget.ImageView
+import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import com.zarifsharker.vecna.CrashReporter
 import com.zarifsharker.vecna.R
 import com.zarifsharker.vecna.Settings
+import com.zarifsharker.vecna.ui.Setup
+import com.zarifsharker.vecna.ui.RoutinesActivity
 import com.zarifsharker.vecna.memory.MemoryActivity
 import com.zarifsharker.vecna.databinding.FragmentHomeBinding
+import com.zarifsharker.vecna.ui.MainActivity
 import com.zarifsharker.vecna.service.VecnaService
 import com.zarifsharker.vecna.service.VecnaService.Companion.Phase
 
@@ -22,6 +34,24 @@ class HomeFragment : Fragment() {
     private var _ui: FragmentHomeBinding? = null
     private val ui get() = _ui!!
     private lateinit var settings: Settings
+
+    private var cameraUri: Uri? = null
+
+    private val galleryLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        uri?.let { openCrop(it) }
+    }
+    private val cameraLauncher = registerForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        if (ok) cameraUri?.let { openCrop(it) }
+    }
+    private val cropLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        if (res.resultCode == android.app.Activity.RESULT_OK) refreshAvatar()
+    }
+    private val permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+        // Handled per action via callbacks stored below.
+        pendingPermissionAction?.invoke(result)
+        pendingPermissionAction = null
+    }
+    private var pendingPermissionAction: ((Map<String, Boolean>) -> Unit)? = null
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, state: Bundle?): View {
         _ui = FragmentHomeBinding.inflate(inflater, container, false)
@@ -58,7 +88,18 @@ class HomeFragment : Fragment() {
             val needsPermissions = Setup.remaining(requireContext()).any { it.required }
             (activity as? MainActivity)?.goTo(if (needsModel && !needsPermissions) R.id.nav_models else R.id.nav_settings)
         }
+
+        // Profile avatar.
+        val avatar = viewOrNull()?.findViewById<View>(R.id.profileAvatar) ?: ui.root.findViewById<View>(R.id.profileAvatar)
+        avatar?.setOnClickListener { showProfileChooser() }
+
         return ui.root
+    }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        ui.root.findViewById<View>(R.id.profileAvatar)?.setOnClickListener { showProfileChooser() }
+        refreshAvatar()
     }
 
     override fun onResume() {
@@ -67,6 +108,7 @@ class HomeFragment : Fragment() {
         ui.reactor.animate = true
         VecnaService.statusListener = { if (_ui != null) refresh() }
         refresh()
+        refreshAvatar()
     }
 
     override fun onPause() {
@@ -103,7 +145,6 @@ class HomeFragment : Fragment() {
         ui.abortButton.visibility = if (phase == Phase.WORKING) View.VISIBLE else View.GONE
 
         ui.powerButton.text = getString(if (running) R.string.turn_off else R.string.turn_on)
-        // Primary button when off; quiet outlined button when on.
         ui.powerButton.backgroundTintList = ColorStateList.valueOf(ctx.color(if (running) R.color.surface_high else R.color.accent))
         val fg = ctx.color(if (running) R.color.text else R.color.on_accent)
         ui.powerButton.setTextColor(fg)
@@ -120,10 +161,94 @@ class HomeFragment : Fragment() {
         ui.setupBannerText.text = getString(R.string.setup_banner, missing.joinToString(", "))
     }
 
+    private fun viewOrNull(): View? = _ui?.root
+
+    private fun refreshAvatar() {
+        val root = _ui?.root ?: return
+        val photo = root.findViewById<ImageView>(R.id.profilePhoto) ?: return
+        val initial = root.findViewById<TextView>(R.id.profileInitial) ?: return
+        val bmp = ProfilePicture.load(requireContext())
+        if (bmp != null) {
+            photo.setImageBitmap(bmp)
+            photo.visibility = View.VISIBLE
+            initial.visibility = View.GONE
+        } else {
+            photo.visibility = View.GONE
+            initial.visibility = View.VISIBLE
+            initial.text = "V"
+        }
+    }
+
+    private fun showProfileChooser() {
+        val has = ProfilePicture.hasPhoto(requireContext())
+        val items = mutableListOf<String>()
+        items.add("Choose from gallery")
+        items.add("Take a photo")
+        if (has) items.add("Remove photo")
+        items.add("Cancel")
+        android.app.AlertDialog.Builder(requireContext())
+            .setTitle("Profile photo")
+            .setItems(items.toTypedArray()) { _, which ->
+                when (items[which]) {
+                    "Choose from gallery" -> pickFromGallery()
+                    "Take a photo" -> takePhoto()
+                    "Remove photo" -> {
+                        ProfilePicture.remove(requireContext())
+                        refreshAvatar()
+                        Toast.makeText(requireContext(), "Photo removed.", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+            .show()
+    }
+
+    private fun pickFromGallery() {
+        val perms = if (Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.READ_MEDIA_IMAGES)
+        else arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+        if (perms.all { ContextCompat.checkSelfPermission(requireContext(), it) == PackageManager.PERMISSION_GRANTED }) {
+            galleryLauncher.launch("image/*")
+        } else {
+            pendingPermissionAction = { result ->
+                if (result.values.all { it }) {
+                    galleryLauncher.launch("image/*")
+                } else {
+                    Toast.makeText(requireContext(), "Permission denied. Cannot open gallery.", Toast.LENGTH_SHORT).show()
+                }
+            }
+            permissionLauncher.launch(perms)
+        }
+    }
+
+    private fun takePhoto() {
+        if (ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            pendingPermissionAction = { result ->
+                if (result[Manifest.permission.CAMERA] == true) {
+                    launchCamera()
+                } else {
+                    Toast.makeText(requireContext(), "Camera permission denied.", Toast.LENGTH_SHORT).show()
+                }
+            }
+            permissionLauncher.launch(arrayOf(Manifest.permission.CAMERA))
+        } else {
+            launchCamera()
+        }
+    }
+
+    private fun launchCamera() {
+        val ctx = requireContext()
+        val file = java.io.File(ctx.cacheDir, "camera_${System.currentTimeMillis()}.jpg")
+        cameraUri = androidx.core.content.FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", file)
+        cameraLauncher.launch(cameraUri!!)
+    }
+
+    private fun openCrop(uri: Uri) {
+        val intent = Intent(requireContext(), CropActivity::class.java).putExtra(CropActivity.EXTRA_URI, uri.toString())
+        cropLauncher.launch(intent)
+    }
+
     private fun runTypedCommand() {
         val task = ui.commandInput.text.toString().trim()
         if (task.isEmpty()) return
-        // Get out of the way so the agent can use the phone.
         if (startVecna(VecnaService.ACTION_RUN, task)) {
             ui.commandInput.setText("")
             requireActivity().moveTaskToBack(true)
