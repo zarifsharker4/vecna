@@ -43,6 +43,7 @@ class BrainFragment : Fragment() {
     private val fileWorker = Executors.newSingleThreadExecutor { r -> Thread(r, "vecna-model-file").apply { isDaemon = true } }
     private val modelLoadState = mutableMapOf<String, String>()
     private val modelLoadError = mutableMapOf<String, String>()
+    private val modelLoadRaw = mutableMapOf<String, String>()
 
     private val addModelLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri ?: return@registerForActivityResult
@@ -53,9 +54,16 @@ class BrainFragment : Fragment() {
             val dir = java.io.File(ctx.filesDir, "models").apply { mkdirs() }
             val dest = java.io.File(dir, safeName)
             try {
+                if (!safeName.endsWith(".gguf", true)) {
+                    throw java.io.IOException("This file is not a GGUF model.")
+                }
                 ctx.contentResolver.openInputStream(uri)?.use { input ->
                     dest.outputStream().use { out -> input.copyTo(out) }
                 } ?: throw java.io.IOException("Cannot read file")
+                if (!com.zarifsharker.vecna.runtime.GgufDownloader.hasGgufHeader(dest)) {
+                    dest.delete()
+                    throw java.io.IOException("This file is not a GGUF model.")
+                }
                 activity?.runOnUiThread {
                     if (_ui == null) return@runOnUiThread
                     Toast.makeText(ctx, "Model added: $safeName", Toast.LENGTH_SHORT).show()
@@ -268,20 +276,26 @@ class BrainFragment : Fragment() {
             val st = modelLoadState.getOrElse(file.name) {
                 if (file.name == activeName && EmbeddedRuntime.get(requireContext()).health() == com.zarifsharker.vecna.ai.ServerHealth.State.OK) "ready" else "not loaded"
             }
+            val rawError = modelLoadRaw[file.name].orEmpty()
             status.text = when (st) {
                 "ready" -> "Ready · On phone · ${file.length() / 1_000_000} MB"
                 "loading" -> "Loading…"
-                "failed" -> "Failed: ${modelLoadError[file.name].orEmpty().ifBlank { "could not load" }}"
+                "failed" -> "Failed: ${plainLoadError(rawError.ifBlank { modelLoadError[file.name].orEmpty() })}"
                 else -> "Not loaded · On phone · ${file.length() / 1_000_000} MB"
             }
             val buttons = LinearLayout(requireContext()).apply { orientation = LinearLayout.HORIZONTAL }
             val setBrainBtn = Button(requireContext()).apply {
-                text = if (file.name == activeName) "Active brain" else "Use as brain"
+                text = if (file.name == activeName) "Active brain" else "Load"
                 isEnabled = file.name != activeName
             }
             val deleteBtn = Button(requireContext()).apply { text = "Delete" }
+            val copyDetailsBtn = Button(requireContext()).apply {
+                text = "Copy details"
+                visibility = if (st == "failed") View.VISIBLE else View.GONE
+            }
             buttons.addView(setBrainBtn)
             buttons.addView(deleteBtn)
+            buttons.addView(copyDetailsBtn)
             row.addView(title)
             row.addView(info)
             row.addView(status)
@@ -289,6 +303,16 @@ class BrainFragment : Fragment() {
             container.addView(row)
 
             setBrainBtn.setOnClickListener {
+                val am = requireContext().getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+                val mi = android.app.ActivityManager.MemoryInfo()
+                am.getMemoryInfo(mi)
+                if (mi.availMem < 1_000_000_000L) {
+                    modelLoadState[file.name] = "failed"
+                    modelLoadRaw[file.name] = "not enough free memory"
+                    modelLoadError[file.name] = "This model needs more free memory. Close other apps or pick a smaller model."
+                    renderOfflineModels()
+                    return@setOnClickListener
+                }
                 if (ramBytes > 1_800_000_000L) {
                     AlertDialog.Builder(requireContext())
                         .setTitle("Heavy model")
@@ -305,17 +329,36 @@ class BrainFragment : Fragment() {
                 runCatching { java.io.File(file.path + ".ok").delete() }
                 runCatching { java.io.File(file.path + ".part").delete() }
                 modelLoadState.remove(file.name)
+                modelLoadError.remove(file.name)
+                modelLoadRaw.remove(file.name)
                 if (activeName == file.name) settings.offlineBrainModelId = null
                 renderOfflineModels()
+            }
+            copyDetailsBtn.setOnClickListener {
+                val details = modelLoadRaw[file.name].orEmpty().ifBlank { modelLoadError[file.name].orEmpty() }.ifBlank { "No details." }
+                val cm = requireContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("model error", details))
+                Toast.makeText(requireContext(), "Details copied.", Toast.LENGTH_SHORT).show()
             }
         }
     }
 
     private fun loadOfflineBrain(name: String) {
         val settings = Settings(requireContext())
+        val am = requireContext().getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+        val mi = android.app.ActivityManager.MemoryInfo()
+        am.getMemoryInfo(mi)
+        if (mi.availMem < 1_000_000_000L) {
+            modelLoadState[name] = "failed"
+            modelLoadRaw[name] = "not enough free memory"
+            modelLoadError[name] = "This model needs more free memory. Close other apps or pick a smaller model."
+            renderOfflineModels()
+            return
+        }
         settings.offlineBrainModelId = name
         modelLoadState[name] = "loading"
         modelLoadError.remove(name)
+        modelLoadRaw.remove(name)
         renderOfflineModels()
         Thread {
             val rt = EmbeddedRuntime.get(requireContext())
@@ -324,7 +367,11 @@ class BrainFragment : Fragment() {
             activity?.runOnUiThread {
                 if (_ui == null) return@runOnUiThread
                 modelLoadState[name] = if (ok) "ready" else "failed"
-                if (!ok) modelLoadError[name] = (rt.status.detail.ifBlank { "could not load" }) + " Try a smaller model."
+                if (!ok) {
+                    val raw = rt.status.detail.ifBlank { "could not load" }
+                    modelLoadRaw[name] = raw
+                    modelLoadError[name] = raw
+                }
                 renderOfflineModels()
             }
         }.start()
@@ -367,6 +414,17 @@ class BrainFragment : Fragment() {
             render()
         }
         return row.root
+    }
+
+    private fun plainLoadError(raw: String): String {
+        val t = raw.lowercase()
+        return when {
+            "not a gguf" in t || "bad magic" in t || "short file" in t || "not a model" in t || "wrong size" in t -> "This file is not a GGUF model."
+            "quant" in t -> "This model uses a quantization this phone can't run. Try Q4_K_M."
+            "memory" in t || "nomem" in t || "out of memory" in t || "cannot allocate" in t -> "This model needs more free memory. Close other apps or pick a smaller model."
+            "arch" in t || "unsupported" in t || "illegal instruction" in t -> "This model was built for a different chip."
+            else -> "The model file is broken. Download it again."
+        }
     }
 
     override fun onDestroyView() {

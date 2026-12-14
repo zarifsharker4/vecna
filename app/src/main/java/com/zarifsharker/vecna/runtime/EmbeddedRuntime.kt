@@ -90,7 +90,11 @@ class EmbeddedRuntime private constructor(context: Context) {
         return File(dir, RuntimeConfig.MODEL_FILE)
     }
 
-    fun hasModel(): Boolean = GgufDownloader("https://invalid.example/", modelFile()).isComplete()
+    /** True when the chosen model file exists and is a GGUF file. Imported files do not need a download marker. */
+    fun hasModel(): Boolean {
+        val f = modelFile()
+        return f.isFile && GgufDownloader.hasGgufHeader(f)
+    }
 
     fun baseUrl(): String = "http://localhost/v1"
 

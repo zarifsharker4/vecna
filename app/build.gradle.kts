@@ -14,15 +14,15 @@ android {
         applicationId = "com.zarifsharker.vecna"
         minSdk = 26
         targetSdk = 35
-        versionCode = 8
-        versionName = "0.7.0"
+        versionCode = 9
+        versionName = "0.8.0"
     }
 
     splits {
         abi {
             isEnable = true
             reset()
-            include("arm64-v8a", "armeabi-v7a", "x86_64")
+            include("arm64-v8a")
             isUniversalApk = true
         }
     }
@@ -83,7 +83,8 @@ android {
     }
     packaging {
         jniLibs {
-            excludes += "**/x86/*.so" // The speech AAR also contains 32-bit x86.
+            // Ship arm64-v8a only: no armv7, no x86.
+            excludes += setOf("**/armeabi-v7a/*.so", "**/x86/*.so", "**/x86_64/*.so")
             useLegacyPackaging = true // compress native libraries: much smaller APK to sideload
         }
         resources {

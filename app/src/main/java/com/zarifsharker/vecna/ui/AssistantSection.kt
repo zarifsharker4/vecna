@@ -78,22 +78,12 @@ object AssistantSection {
             isChecked = settings.embeddedRuntimeEnabled
             setOnCheckedChangeListener { _, checked -> settings.embeddedRuntimeEnabled = checked }
         }
-        view.findViewById<MaterialSwitch>(R.id.mobileDownloadSwitch).apply {
-            isChecked = settings.downloadModelOnMobile
-            setOnCheckedChangeListener { _, checked -> settings.downloadModelOnMobile = checked }
-        }
         val runtimeStatus = view.findViewById<TextView>(R.id.runtimeStatus)
-        val runtimeButton = view.findViewById<MaterialButton>(R.id.runtimeButton)
         val runtime = EmbeddedRuntime.get(context)
-        runtimeButton.setOnClickListener {
-            if (runtime.status.phase == EmbeddedRuntime.Phase.DOWNLOADING) runtime.cancelDownload()
-            else runtime.startDownloadIfNeeded(settings.downloadModelOnMobile || true) // the user pressed the button
-            view.postDelayed({ showRuntime(runtime, runtimeStatus, runtimeButton) }, 600)
-        }
-        // While this page is open, keep the download/runtime line up to date.
+        // While this page is open, keep the on-phone model status line up to date.
         val ticker = object : Runnable {
             override fun run() {
-                showRuntime(runtime, runtimeStatus, runtimeButton)
+                showRuntime(runtime, runtimeStatus)
                 if (view.isAttachedToWindow) view.postDelayed(this, 1500)
             }
         }
@@ -103,26 +93,21 @@ object AssistantSection {
         })
 
         val status = view.findViewById<TextView>(R.id.localStatus)
-        return { refreshStatus(context, settings, view, status); showRuntime(runtime, runtimeStatus, runtimeButton) }
+        return { refreshStatus(context, settings, view, status); showRuntime(runtime, runtimeStatus) }
     }
 
-    private fun showRuntime(rt: EmbeddedRuntime, text: TextView, button: MaterialButton) {
+    private fun showRuntime(rt: EmbeddedRuntime, text: TextView) {
         val s = rt.status
         val c = text.context
-        val (line, label) = when {
-            !rt.isSupported() -> c.getString(R.string.runtime_unsupported) to null
-            s.phase == EmbeddedRuntime.Phase.DOWNLOADING ->
-                (if (s.percent >= 0) c.getString(R.string.runtime_downloading_percent, s.percent, s.detail)
-                else c.getString(R.string.runtime_downloading, s.detail)) to c.getString(R.string.pause_download)
-            s.phase == EmbeddedRuntime.Phase.RUNNING -> c.getString(R.string.runtime_running) to null
-            s.phase == EmbeddedRuntime.Phase.STARTING -> c.getString(R.string.runtime_starting) to null
-            s.phase == EmbeddedRuntime.Phase.FAILED -> c.getString(R.string.runtime_failed, s.detail) to null
-            rt.hasModel() -> c.getString(R.string.runtime_installed) to null
-            else -> (s.detail.ifBlank { c.getString(R.string.runtime_not_downloaded) }) to c.getString(R.string.download_embedded_model)
+        val line = when {
+            !rt.isSupported() -> c.getString(R.string.runtime_unsupported)
+            s.phase == EmbeddedRuntime.Phase.RUNNING -> c.getString(R.string.runtime_running)
+            s.phase == EmbeddedRuntime.Phase.STARTING -> c.getString(R.string.runtime_starting)
+            s.phase == EmbeddedRuntime.Phase.FAILED -> c.getString(R.string.runtime_failed, s.detail)
+            rt.hasModel() -> c.getString(R.string.runtime_installed)
+            else -> s.detail.ifBlank { c.getString(R.string.runtime_not_downloaded) }
         }
         text.text = line
-        button.visibility = if (label == null) View.GONE else View.VISIBLE
-        if (label != null) button.text = label
     }
 
     private fun refreshStatus(context: Context, settings: Settings, view: View, status: TextView) {
