@@ -28,6 +28,8 @@ import com.zarifsharker.vecna.Settings
 import com.zarifsharker.vecna.runtime.EmbeddedRuntime
 import com.zarifsharker.vecna.runtime.GgufDownloader
 import com.zarifsharker.vecna.databinding.FragmentBrainBinding
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 import com.zarifsharker.vecna.ui.AccountActivity
 import com.zarifsharker.vecna.databinding.ItemBrainKeyBinding
 import java.util.UUID
@@ -53,6 +55,7 @@ class BrainFragment : Fragment() {
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, state: Bundle?): View {
         _ui = FragmentBrainBinding.inflate(inflater, container, false)
         store = BrainStore.forContext(requireContext())
+        EmbeddedRuntime.get(requireContext()).attach(this)
         ui.addKey.setOnClickListener { addKey() }
         addStatusRow()
         render()
@@ -126,9 +129,50 @@ class BrainFragment : Fragment() {
                 Toast.makeText(requireContext(), "Signed out.", Toast.LENGTH_SHORT).show()
             }
         }
+        val testModel = Button(requireContext()).apply { text = "Test model" }
+        val testResult = TextView(requireContext()).apply { textSize = 12f }
+        testModel.setOnClickListener {
+            testResult.text = "Testing model…"
+            Thread {
+                val rt = EmbeddedRuntime.get(requireContext())
+                rt.attach(this@BrainFragment)
+                val ok = rt.ensureRunning(60_000)
+                val reply = if (ok) {
+                    runCatching {
+                        val body = org.json.JSONObject()
+                            .put("model", com.zarifsharker.vecna.runtime.RuntimeConfig.MODEL_NAME)
+                            .put("messages", org.json.JSONArray().apply {
+                                put(org.json.JSONObject().put("role", "user").put("content", "Say hello in one short sentence."))
+                            })
+                            .put("max_tokens", 64)
+                        val request = okhttp3.Request.Builder()
+                            .url("http://localhost/v1/chat/completions")
+                            .post(body.toString().toRequestBody("application/json".toMediaType()))
+                            .header("Authorization", "Bearer ${rt.apiKey()}")
+                            .build()
+                        rt.client.newCall(request).execute().use { response ->
+                            if (!response.isSuccessful) "Failed: ${response.code}"
+                            else {
+                                val text = response.body?.string().orEmpty()
+                                org.json.JSONObject(text).optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content")
+                                    ?: "No reply"
+                            }
+                        }
+                    }.getOrElse { "Failed: ${it.message}" }
+                } else {
+                    "Failed: ${rt.status.detail.ifBlank { "could not load" }}"
+                }
+                activity?.runOnUiThread {
+                    if (_ui == null) return@runOnUiThread
+                    testResult.text = reply
+                }
+            }.start()
+        }
         container.addView(status, 0)
         container.addView(configure, 1)
         container.addView(signOut, 2)
+        container.addView(testModel, 3)
+        container.addView(testResult, 4)
         refreshStatus(status)
     }
 
@@ -315,23 +359,37 @@ class BrainFragment : Fragment() {
                 renderOfflineModels()
             }
             setBrainBtn.setOnClickListener {
-                settings.offlineBrainModelId = m.id
-                modelLoadState[m.id] = "loading"
-                modelLoadError.remove(m.id)
-                renderOfflineModels()
-                Thread {
-                    val rt = EmbeddedRuntime.get(requireContext())
-                    rt.stop("switching model")
-                    val ok = rt.ensureRunning(60_000)
-                    activity?.runOnUiThread {
-                        if (_ui == null) return@runOnUiThread
-                        modelLoadState[m.id] = if (ok) "ready" else "failed"
-                        if (!ok) modelLoadError[m.id] = rt.status.detail.ifBlank { "could not load" }
-                        renderOfflineModels()
-                    }
-                }.start()
+                if (m.ramBytes > 1_800_000_000L) {
+                    AlertDialog.Builder(requireContext())
+                        .setTitle("Heavy model")
+                        .setMessage("${m.name} needs about ${m.ramBytes / 1_000_000} MB of RAM. It may be too heavy for this phone. Load it anyway?")
+                        .setPositiveButton("Load") { _, _ -> loadOfflineBrain(m) }
+                        .setNegativeButton("Cancel", null)
+                        .show()
+                } else {
+                    loadOfflineBrain(m)
+                }
             }
         }
+    }
+
+    private fun loadOfflineBrain(m: OfflineModel) {
+        val settings = Settings(requireContext())
+        settings.offlineBrainModelId = m.id
+        modelLoadState[m.id] = "loading"
+        modelLoadError.remove(m.id)
+        renderOfflineModels()
+        Thread {
+            val rt = EmbeddedRuntime.get(requireContext())
+            rt.stop("switching model")
+            val ok = rt.ensureRunning(60_000)
+            activity?.runOnUiThread {
+                if (_ui == null) return@runOnUiThread
+                modelLoadState[m.id] = if (ok) "ready" else "failed"
+                if (!ok) modelLoadError[m.id] = (rt.status.detail.ifBlank { "could not load" }) + " Try Llama 3.2 1B Instruct."
+                renderOfflineModels()
+            }
+        }.start()
     }
 
     private fun row(key: BrainKey): View {
@@ -376,6 +434,7 @@ class BrainFragment : Fragment() {
 
     override fun onDestroyView() {
         super.onDestroyView()
+        EmbeddedRuntime.get(requireContext()).detach(this)
         _ui = null
         worker.shutdownNow()
         downloadWorker.shutdownNow()

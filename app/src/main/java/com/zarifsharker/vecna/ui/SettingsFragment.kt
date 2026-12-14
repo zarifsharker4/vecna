@@ -10,6 +10,7 @@ import com.zarifsharker.vecna.voice.WakePhrase
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.TextView
 import android.widget.Toast
 import androidx.core.widget.doAfterTextChanged
 import com.zarifsharker.vecna.ai.Endpoints
@@ -18,6 +19,8 @@ import com.zarifsharker.vecna.CLOUD_VOICES
 import com.zarifsharker.vecna.CloudVoiceConfig
 import com.zarifsharker.vecna.KOKORO_VOICES
 import com.zarifsharker.vecna.Settings
+import com.zarifsharker.vecna.brain.Account
+import com.zarifsharker.vecna.brain.ArchiveLink
 import com.zarifsharker.vecna.databinding.FragmentSettingsBinding
 import com.zarifsharker.vecna.voice.Kokoro
 import com.zarifsharker.vecna.voice.Speaker
@@ -109,6 +112,25 @@ class SettingsFragment : Fragment() {
         runCatching {
             refreshers += AssistantSection.attach(requireContext(), settings, ui.scroll.getChildAt(0) as ViewGroup)
         }.onFailure { android.util.Log.e("Settings", "could not add the Assistant section", it) }
+
+        val container = ui.scroll.getChildAt(0) as ViewGroup
+        val ttsSwitch = com.google.android.material.materialswitch.MaterialSwitch(requireContext()).apply {
+            text = "Speak replies (phone TTS)"
+            isChecked = settings.ttsEnabled
+            setOnCheckedChangeListener { _, v -> settings.ttsEnabled = v }
+        }
+        container.addView(ttsSwitch)
+        val accountStatus = TextView(requireContext()).apply { text = if (ArchiveLink.isLinked(requireContext())) "Signed in: ${ArchiveLink.email(requireContext())}" else "Not signed in" }
+        val signOut = com.google.android.material.button.MaterialButton(requireContext()).apply {
+            text = "Sign out"
+            setOnClickListener {
+                Thread { Account.signOut(requireContext()) }.start()
+                accountStatus.text = "Not signed in"
+                Toast.makeText(requireContext(), "Signed out.", Toast.LENGTH_SHORT).show()
+            }
+        }
+        container.addView(accountStatus)
+        container.addView(signOut)
         return ui.root
     }
 

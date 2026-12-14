@@ -318,6 +318,11 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("stream_replies", true)
         set(v) = prefs.edit().putBoolean("stream_replies", v).apply()
 
+    /** Speak Vecna's replies out loud with the phone's own text-to-speech. */
+    var ttsEnabled: Boolean
+        get() = prefs.getBoolean("tts_enabled", true)
+        set(v) = prefs.edit().putBoolean("tts_enabled", v).apply()
+
     /** Save the latest 100 eligible tasks and their replay steps on this device. */
     var rememberTasks: Boolean
         get() = prefs.getBoolean("remember_tasks", true)

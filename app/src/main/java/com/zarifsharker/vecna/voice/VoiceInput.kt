@@ -645,13 +645,23 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
         fun clean(raw: String, wakePhrase: String = ""): String {
             val words = raw.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
             var cut = 0
+            if (wakePhrase.isEmpty()) {
+                val fillers = setOf("okay", "ok", "hey", "hi", "hello", "so", "well")
+                var start = 0
+                while (start < words.size && letters(words[start]) in fillers) start++
+                val variants = setOf("vecna", "arvis", "pagearvis", "jarvis", "jervis", "heyvecna", "heyarvis")
+                outer@ for (n in minOf(3, words.size - start) downTo 1) {
+                    val combined = (start until start + n).joinToString("") { letters(words[it]) }
+                    if (combined in variants) { cut = start + n; break@outer }
+                }
+            }
             if (wakePhrase.isNotEmpty()) {
                 // The pre-roll can start partway through a long wake phrase.
                 val phrase = words(wakePhrase)
                 val heard = words.map(::letters)
                 cut = (minOf(phrase.size, heard.size) downTo 1)
                     .firstOrNull { heard.take(it) == phrase.takeLast(it) } ?: 0
-            } else {
+            } else if (cut == 0) {
                 for (i in 0 until minOf(3, words.size)) {
                     val one = letters(words[i])
                     val two = if (i + 1 < words.size) one + letters(words[i + 1]) else ""

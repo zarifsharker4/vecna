@@ -11,16 +11,16 @@ class RuntimeConfigTest {
         assertEquals("/private/model.sock", a[a.indexOf("--host") + 1])
         assertEquals("k3y", a[a.indexOf("--api-key") + 1])
         assertEquals("1", a[a.indexOf("-np") + 1])
-        assertEquals("4096", a[a.indexOf("-c") + 1])
+        assertEquals("2048", a[a.indexOf("-c") + 1])
         assertTrue("--no-webui" in a)
         assertFalse("0.0.0.0" in a)
     }
 
     @Test fun threadsFollowTheCoreCount() {
-        assertEquals(4, RuntimeConfig.threadsFor(8))
-        assertEquals(3, RuntimeConfig.threadsFor(6))
+        assertEquals(2, RuntimeConfig.threadsFor(8))
+        assertEquals(2, RuntimeConfig.threadsFor(6))
         assertEquals(2, RuntimeConfig.threadsFor(2))
-        assertEquals(4, RuntimeConfig.threadsFor(16))
+        assertEquals(2, RuntimeConfig.threadsFor(16))
     }
 
     @Test fun apiKeysAreLongAndDifferent() {

@@ -165,7 +165,7 @@ object ArchiveLink {
                         context.applicationContext.startActivity(i)
                     } catch (_: Exception) { }
                 }
-                return null
+                return org.json.JSONObject("{\"ok\":false,\"code\":\"unauthorized\",\"message\":\"The server refused the session.\"}")
             }
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
             val text = BufferedReader(InputStreamReader(stream, Charsets.UTF_8)).use { it.readText() }

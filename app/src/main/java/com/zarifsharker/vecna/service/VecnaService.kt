@@ -143,7 +143,7 @@ class VecnaService : Service() {
                             if (system.isNotBlank()) put(org.json.JSONObject().put("role", "system").put("content", system))
                             put(org.json.JSONObject().put("role", "user").put("content", user))
                         })
-                        .put("max_tokens", 1024)
+                        .put("max_tokens", 256)
                     val request = okhttp3.Request.Builder()
                         .url("http://localhost/v1/chat/completions")
                         .post(body.toString().toRequestBody("application/json".toMediaType()))
@@ -404,6 +404,7 @@ class VecnaService : Service() {
      * "I didn't catch that"); answers that may hold private details wait for an unlock.
      */
     private fun say(text: String, interruptible: Boolean = false, public: Boolean = false, then: () -> Unit = {}) {
+        if (!settings.ttsEnabled) { main.post(then); return }
         if (locked && !public && text != UNLOCK_PROMPT) { main.post(then); return }
         val id = ++speechId
         val bargeIn = interruptible && settings.interruptByTalking && voice.canTranscribe && voice.isListening

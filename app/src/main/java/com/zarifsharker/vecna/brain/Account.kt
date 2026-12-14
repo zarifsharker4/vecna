@@ -8,7 +8,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /** Result of a sign-in attempt against The Archive. */
-data class SignInResult(val ok: Boolean, val token: String = "", val message: String = "")
+data class SignInResult(val ok: Boolean, val token: String = "", val message: String = "", val code: String = "")
 
 /**
  * Signs Vecna in with an A_ccount from The Archive. The only thing kept on the phone is the returned
@@ -28,21 +28,24 @@ object Account {
             .put("pin", pin.trim())
             .toString()
         val response = post(context, accountUrl(context), body, "")
-            ?: return SignInResult(false, message = "Could not reach The Archive.")
+            ?: return SignInResult(false, message = "No network: could not reach The Archive.", code = "no_network")
+        val code = response.optString("code", response.optString("error", ""))
         return if (response.optBoolean("ok", false)) {
-            val token = response.optString("token", "")
+            val token = firstToken(response)
             if (token.isNotBlank()) {
-                val email = response.optString("email", email.trim())
-                val role = response.optString("role", "member")
+                val email = firstString(response, "email", email.trim())
+                val role = firstString(response, "role", "member")
                 ArchiveLink.saveAccount(context, endpoint(context), token, email, role)
-                SignInResult(true, token = token)
+                SignInResult(true, token = token, code = code)
             } else {
-                SignInResult(false, message = response.optString("message", "Sign-in failed."))
+                SignInResult(false, message = "Sign-in failed.", code = code.ifBlank { "no_token" })
             }
         } else {
-            SignInResult(false, message = response.optString("message").ifBlank {
-                response.optString("error", "Sign-in failed.")
-            })
+            val message = response.optString("message").ifBlank { response.optString("error", "Sign-in failed.") }
+            val fixed = if (code.equals("no_pin", true) || message.contains("PIN", ignoreCase = true) && message.contains("create", ignoreCase = true)) {
+                "Create your PIN in The Archive first: https://thearchiveapp.vercel.app"
+            } else message
+            SignInResult(false, message = fixed, code = code)
         }
     }
 
@@ -79,6 +82,21 @@ object Account {
         ArchiveLink.clear(context)
     }
 
+    private fun firstToken(response: JSONObject): String {
+        for (key in listOf("token", "accessToken", "sessionToken", "acToken")) {
+            val value = response.optString(key, "").trim()
+            if (value.isNotBlank()) return value
+        }
+        val nested = response.optJSONObject("session") ?: response.optJSONObject("data")
+        if (nested != null) return firstToken(nested)
+        return ""
+    }
+
+    private fun firstString(response: JSONObject, key: String, fallback: String): String {
+        val value = response.optString(key, "").trim()
+        return if (value.isNotBlank()) value else fallback
+    }
+
     private fun post(context: Context, url: String, body: String, token: String): JSONObject? {
         var connection: HttpURLConnection? = null
         return try {
@@ -102,7 +120,7 @@ object Account {
                         context.applicationContext.startActivity(i)
                     } catch (_: Exception) { }
                 }
-                return null
+                return org.json.JSONObject("{\"ok\":false,\"code\":\"unauthorized\",\"message\":\"The server refused the session.\"}")
             }
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
             val text = BufferedReader(InputStreamReader(stream, Charsets.UTF_8)).use { it.readText() }
