@@ -37,6 +37,9 @@ class HomeFragment : Fragment() {
 
     private var cameraUri: Uri? = null
 
+    private var avatarFadedIn = false
+    private var breatheAnimator: android.animation.ValueAnimator? = null
+
     private val galleryLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         uri?.let { openCrop(it) }
     }
@@ -109,15 +112,18 @@ class HomeFragment : Fragment() {
         VecnaService.statusListener = { if (_ui != null) refresh() }
         refresh()
         refreshAvatar()
+        startAvatarBreathe()
     }
 
     override fun onPause() {
         super.onPause()
         VecnaService.statusListener = null
+        stopAvatarBreathe()
     }
 
     override fun onDestroyView() {
         super.onDestroyView()
+        stopAvatarBreathe()
         _ui = null
     }
 
@@ -170,13 +176,39 @@ class HomeFragment : Fragment() {
         val bmp = ProfilePicture.load(requireContext())
         if (bmp != null) {
             photo.setImageBitmap(bmp)
-            photo.visibility = View.VISIBLE
-            initial.visibility = View.GONE
         } else {
-            photo.visibility = View.GONE
-            initial.visibility = View.VISIBLE
-            initial.text = "V"
+            photo.setImageResource(R.drawable.vecna_avatar)
         }
+        photo.visibility = View.VISIBLE
+        initial.visibility = View.GONE
+        if (!avatarFadedIn) {
+            avatarFadedIn = true
+            photo.alpha = 0f
+            photo.animate().alpha(1f).setDuration(600).start()
+        }
+    }
+
+    private fun startAvatarBreathe() {
+        val avatar = _ui?.root?.findViewById<View>(R.id.profileAvatar) ?: return
+        if (breatheAnimator != null) return
+        breatheAnimator = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 3000
+            repeatCount = android.animation.ValueAnimator.INFINITE
+            repeatMode = android.animation.ValueAnimator.RESTART
+            addUpdateListener { anim ->
+                val f = anim.animatedValue as Float
+                val s = 1f + 0.03f * kotlin.math.sin(f * 2.0 * kotlin.math.PI).toFloat()
+                avatar.scaleX = s
+                avatar.scaleY = s
+            }
+            start()
+        }
+    }
+
+    private fun stopAvatarBreathe() {
+        breatheAnimator?.cancel()
+        breatheAnimator = null
+        _ui?.root?.findViewById<View>(R.id.profileAvatar)?.let { it.scaleX = 1f; it.scaleY = 1f }
     }
 
     private fun showProfileChooser() {
