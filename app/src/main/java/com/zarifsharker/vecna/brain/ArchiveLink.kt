@@ -38,14 +38,19 @@ object ArchiveLink {
     private const val KEY_ENDPOINT = "endpoint"
     private const val KEY_TOKEN = "token"
 
-    fun endpoint(context: Context): String =
-        prefs(context).getString(KEY_ENDPOINT, "").orEmpty().trim()
+    /** The Archive's Convex HTTP API base URL, used when none was entered by hand. */
+    const val DEFAULT_ENDPOINT = "https://dashing-duck-771.convex.site"
+
+    fun endpoint(context: Context): String {
+        val stored = prefs(context).getString(KEY_ENDPOINT, "").orEmpty().trim()
+        return if (stored.isNotBlank()) stored else DEFAULT_ENDPOINT
+    }
 
     fun token(context: Context): String =
         prefs(context).getString(KEY_TOKEN, "").orEmpty().trim()
 
     fun isLinked(context: Context): Boolean =
-        endpoint(context).isNotBlank() && token(context).isNotBlank()
+        token(context).isNotBlank()
 
     fun save(context: Context, endpoint: String, token: String) {
         prefs(context).edit()

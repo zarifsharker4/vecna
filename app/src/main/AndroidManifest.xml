@@ -59,9 +59,8 @@
             </intent-filter>
         </activity>
 
-        <activity
-            android:name=".ui.OnboardingActivity"
-            android:exported="false" />
+        <activity android:name=".ui.OnboardingActivity" android:exported="false" />
+        <activity android:name=".ui.AccountActivity" android:exported="false" />
 
         <activity
             android:name=".contacts.PermissionActivity"

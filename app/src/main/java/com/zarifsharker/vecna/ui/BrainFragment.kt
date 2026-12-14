@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.content.Intent
 import android.app.AlertDialog
 import android.widget.Button
 import android.widget.EditText
@@ -13,16 +14,19 @@ import android.widget.TextView
 import android.widget.ArrayAdapter
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
+import android.widget.Toast
 import com.zarifsharker.vecna.R
 import com.zarifsharker.vecna.brain.BrainDetector
 import com.zarifsharker.vecna.brain.BrainKey
 import com.zarifsharker.vecna.brain.ArchiveLink
+import com.zarifsharker.vecna.brain.Account
 import com.zarifsharker.vecna.brain.BrainStatus
 import com.zarifsharker.vecna.brain.BrainStore
 import com.zarifsharker.vecna.brain.OfflineModel
 import com.zarifsharker.vecna.brain.OfflineModels
 import com.zarifsharker.vecna.runtime.GgufDownloader
 import com.zarifsharker.vecna.databinding.FragmentBrainBinding
+import com.zarifsharker.vecna.ui.AccountActivity
 import com.zarifsharker.vecna.databinding.ItemBrainKeyBinding
 import java.util.UUID
 import java.util.concurrent.Executors
@@ -105,11 +109,22 @@ class BrainFragment : Fragment() {
             setPadding(0, 0, 0, 8)
         }
         val configure = Button(requireContext()).apply {
-            text = "Link Archive"
-            setOnClickListener { showLinkDialog(status) }
+            text = "Sign in with A_ccount"
+            setOnClickListener {
+                startActivity(Intent(requireContext(), AccountActivity::class.java))
+            }
+        }
+        val signOut = Button(requireContext()).apply {
+            text = "Sign out"
+            setOnClickListener {
+                Account.signOut(requireContext())
+                refreshStatus(status)
+                Toast.makeText(requireContext(), "Signed out.", Toast.LENGTH_SHORT).show()
+            }
         }
         container.addView(status, 0)
         container.addView(configure, 1)
+        container.addView(signOut, 2)
         refreshStatus(status)
     }
 

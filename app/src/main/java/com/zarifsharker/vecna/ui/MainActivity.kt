@@ -22,6 +22,19 @@ class MainActivity : AppCompatActivity() {
             finish()
             return
         }
+        // If an A_ccount token is stored, check it on open; drop it and ask to sign in again if invalid.
+        if (com.zarifsharker.vecna.brain.ArchiveLink.isLinked(this)) {
+            Thread {
+                val ok = com.zarifsharker.vecna.brain.Account.verify(this)
+                runOnUiThread {
+                    if (!ok && !isFinishing) {
+                        com.zarifsharker.vecna.brain.Account.signOut(this)
+                        startActivity(Intent(this, AccountActivity::class.java).putExtra(AccountActivity.EXTRA_GATE, true))
+                        finish()
+                    }
+                }
+            }.start()
+        }
         ui = ActivityMainBinding.inflate(layoutInflater)
         setContentView(ui.root)
         ui.root.padForSystemBars()
