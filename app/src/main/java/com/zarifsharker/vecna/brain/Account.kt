@@ -60,8 +60,8 @@ object Account {
         val response = post(context, accountUrl(context), body, token)
         if (response == null) return true // network failure: keep session
         if (!response.optBoolean("ok", false)) {
-            // 401 already handled in post(); treat as expired
-            return false
+            // Only a refused session (401) ends the link; other failures keep it alive.
+            return response.optString("code") != "unauthorized"
         }
         val email = response.optString("email", ArchiveLink.email(context))
         val role = response.optString("role", ArchiveLink.role(context))
@@ -98,37 +98,48 @@ object Account {
     }
 
     private fun post(context: Context, url: String, body: String, token: String): JSONObject? {
-        var connection: HttpURLConnection? = null
-        return try {
-            connection = (URL(url).openConnection() as HttpURLConnection).apply {
-                requestMethod = "POST"
-                setRequestProperty("Content-Type", "application/json")
-                if (token.isNotBlank()) setRequestProperty("X-Vecna-Token", token)
-                doOutput = true
-                connectTimeout = 15000
-                readTimeout = 30000
-            }
-            connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-            val code = connection.responseCode
-            if (code == 401) {
-                ArchiveLink.clear(context)
-                android.os.Handler(android.os.Looper.getMainLooper()).post {
-                    try {
-                        val i = android.content.Intent(context.applicationContext, com.zarifsharker.vecna.ui.AccountActivity::class.java)
-                            .putExtra(com.zarifsharker.vecna.ui.AccountActivity.EXTRA_GATE, true)
-                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                        context.applicationContext.startActivity(i)
-                    } catch (_: Exception) { }
+        val maxAttempts = 3
+        var attempt = 0
+        while (attempt < maxAttempts) {
+            attempt++
+            var connection: HttpURLConnection? = null
+            try {
+                connection = (URL(url).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    setRequestProperty("Content-Type", "application/json")
+                    if (token.isNotBlank()) setRequestProperty("X-Vecna-Token", token)
+                    doOutput = true
+                    connectTimeout = 10000
+                    readTimeout = 20000
                 }
-                return org.json.JSONObject("{\"ok\":false,\"code\":\"unauthorized\",\"message\":\"The server refused the session.\"}")
+                connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                val code = connection.responseCode
+                if (code == 401) {
+                    ArchiveLink.clear(context)
+                    android.os.Handler(android.os.Looper.getMainLooper()).post {
+                        try {
+                            val i = android.content.Intent(context.applicationContext, com.zarifsharker.vecna.ui.AccountActivity::class.java)
+                                .putExtra(com.zarifsharker.vecna.ui.AccountActivity.EXTRA_GATE, true)
+                                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                            context.applicationContext.startActivity(i)
+                        } catch (_: Exception) { }
+                    }
+                    return org.json.JSONObject("{\"ok\":false,\"code\":\"unauthorized\",\"message\":\"The server refused the session.\"}")
+                }
+                if (code in 500..599 && attempt < maxAttempts) {
+                    Thread.sleep(500L * attempt)
+                    continue
+                }
+                val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                val text = BufferedReader(InputStreamReader(stream, Charsets.UTF_8)).use { it.readText() }
+                return JSONObject(text)
+            } catch (_: Exception) {
+                if (attempt >= maxAttempts) return null
+                Thread.sleep(500L * attempt)
+            } finally {
+                connection?.disconnect()
             }
-            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-            val text = BufferedReader(InputStreamReader(stream, Charsets.UTF_8)).use { it.readText() }
-            JSONObject(text)
-        } catch (_: Exception) {
-            null
-        } finally {
-            connection?.disconnect()
         }
+        return null
     }
 }

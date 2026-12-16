@@ -16,7 +16,7 @@ class BrainStore(private val kv: Kv, private val box: SecretBox) {
         fun put(key: String, value: String)
     }
 
-    fun all(): List<BrainKey> {
+    fun all(): List<BrainKey> = runCatching {
         val raw = kv.get(ENTRY) ?: return emptyList()
         val array = runCatching { JSONArray(raw) }.getOrNull() ?: return emptyList()
         val keys = mutableListOf<BrainKey>()
@@ -38,8 +38,8 @@ class BrainStore(private val kv: Kv, private val box: SecretBox) {
                 addedAt = o.optLong("added"),
             )
         }
-        return keys.sortedBy { it.addedAt }
-    }
+        keys.sortedBy { it.addedAt }
+    }.getOrDefault(emptyList())
 
     /** Working keys first, then untested ones, then keys that failed last time. The order inside each group is kept. */
     fun ordered(): List<BrainKey> {
@@ -94,7 +94,9 @@ class BrainStore(private val kv: Kv, private val box: SecretBox) {
     private class PrefsKv(context: Context) : Kv {
         private val prefs = context.applicationContext.getSharedPreferences("vecna_brain", Context.MODE_PRIVATE)
         override fun get(key: String): String? = prefs.getString(key, null)
-        override fun put(key: String, value: String) = prefs.edit().putString(key, value).apply()
+        override fun put(key: String, value: String) {
+            prefs.edit().putString(key, value).commit()
+        }
     }
 
     companion object {

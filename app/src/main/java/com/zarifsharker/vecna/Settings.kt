@@ -159,8 +159,9 @@ class Settings(context: Context) {
 
     fun profiles(): List<ModelProfile> {
         migrateLegacyProvider()
-        val arr = JSONArray(prefs.getString("profiles", "[]"))
-        return (0 until arr.length()).map { ModelProfile.fromJson(arr.getJSONObject(it)) }
+        val raw = prefs.getString("profiles", "[]") ?: "[]"
+        val arr = runCatching { JSONArray(raw) }.getOrNull() ?: return emptyList()
+        return (0 until arr.length()).mapNotNull { i -> runCatching { ModelProfile.fromJson(arr.getJSONObject(i)) }.getOrNull() }
     }
 
     var primaryId: String?
