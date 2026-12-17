@@ -39,6 +39,7 @@ object ArchiveLink {
     private const val KEY_TOKEN = "token"
     private const val KEY_EMAIL = "email"
     private const val KEY_ROLE = "role"
+    private const val KEY_TAG = "tag"
 
     /** The Archive's Convex HTTP API base URL, used when none was entered by hand. */
     const val DEFAULT_ENDPOINT = "https://dashing-duck-771.convex.site"
@@ -57,19 +58,37 @@ object ArchiveLink {
     fun role(context: Context): String =
         prefs(context).getString(KEY_ROLE, "").orEmpty().trim().ifBlank { "member" }
 
+    fun tag(context: Context): String =
+        prefs(context).getString(KEY_TAG, "").orEmpty().trim()
+
     fun isLinked(context: Context): Boolean =
         token(context).isNotBlank()
 
-    fun save(context: Context, endpoint: String, token: String) {
-        saveAccount(context, endpoint, token, email(context), role(context))
+    /** True when the stored token is accepted by The Archive. */
+    fun ping(context: Context): Boolean = pingError(context).isBlank()
+
+    /** Empty string on success; otherwise the server's real error message. */
+    fun pingError(context: Context): String {
+        if (!isLinked(context)) return "Archive is not linked."
+        val url = endpoint(context).trimEnd('/') + "/vecna/link"
+        val body = JSONObject().put("op", "ping").toString()
+        val response = post(context, url, body, token(context))
+            ?: return "Archive could not be reached."
+        if (response.optBoolean("ok", false)) return ""
+        return response.optString("message").ifBlank { response.optString("error", "Archive request failed.") }
     }
 
-    fun saveAccount(context: Context, endpoint: String, token: String, email: String = "", role: String = "") {
+    fun save(context: Context, endpoint: String, token: String) {
+        saveAccount(context, endpoint, token, email(context), role(context), tag(context))
+    }
+
+    fun saveAccount(context: Context, endpoint: String, token: String, email: String = "", role: String = "", tag: String = "") {
         prefs(context).edit()
             .putString(KEY_ENDPOINT, endpoint.trim())
             .putString(KEY_TOKEN, token.trim())
             .putString(KEY_EMAIL, email.trim())
             .putString(KEY_ROLE, role.trim())
+            .putString(KEY_TAG, tag.trim())
             .commit()
     }
 
@@ -160,16 +179,14 @@ object ArchiveLink {
                 connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
                 val code = connection.responseCode
                 if (code == 401) {
-                    clear(context)
-                    android.os.Handler(android.os.Looper.getMainLooper()).post {
-                        try {
-                            val i = android.content.Intent(context.applicationContext, com.zarifsharker.vecna.ui.AccountActivity::class.java)
-                                .putExtra(com.zarifsharker.vecna.ui.AccountActivity.EXTRA_GATE, true)
-                                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                            context.applicationContext.startActivity(i)
-                        } catch (_: Exception) { }
-                    }
-                    return org.json.JSONObject("{\"ok\":false,\"code\":\"unauthorized\",\"message\":\"The server refused the session.\"}")
+                    // Keep the saved session/token; show the server's real error.
+                    val stream = connection.errorStream
+                    val text = if (stream != null) BufferedReader(InputStreamReader(stream, Charsets.UTF_8)).use { it.readText() } else ""
+                    return if (text.isNotBlank()) {
+                        try { JSONObject(text) } catch (_: Exception) {
+                            org.json.JSONObject("{\"ok\":false,\"code\":\"unauthorized\",\"message\":\"The server refused the session.\"}")
+                        }
+                    } else org.json.JSONObject("{\"ok\":false,\"code\":\"unauthorized\",\"message\":\"The server refused the session.\"}")
                 }
                 // Retry server errors with backoff.
                 if (code in 500..599 && attempt < maxAttempts) {

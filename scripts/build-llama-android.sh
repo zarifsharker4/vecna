@@ -26,7 +26,7 @@ build_abi() (
   local out="$ROOT/app/src/main/jniLibs/$abi/libllama_server.so"
   local flags=()
   case "$abi" in
-    arm64-v8a) flags+=("-DGGML_CPU_ARM_ARCH=${LLAMA_ARM_ARCH:-armv8.2-a+dotprod+fp16}") ;;
+    arm64-v8a) flags+=("-DGGML_CPU_ARM_ARCH=${LLAMA_ARM_ARCH:-armv8-a}") ;;
     armeabi-v7a) ;;
     x86_64) flags+=(-DGGML_AVX=OFF -DGGML_AVX2=OFF -DGGML_BMI2=OFF -DGGML_FMA=OFF -DGGML_F16C=OFF) ;;
     *) echo "Unknown ABI $abi" >&2; exit 2 ;;

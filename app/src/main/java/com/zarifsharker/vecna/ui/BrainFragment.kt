@@ -226,10 +226,22 @@ class BrainFragment : Fragment() {
     }
 
     private fun refreshStatus(status: TextView) {
-        val linked = ArchiveLink.isLinked(requireContext())
-        val working = store.all().count { it.status == BrainStatus.WORKING } +
-            ArchiveLink.fetchBrainKeys(requireContext()).count { it.status == "working" }
-        status.text = "Archive: ${if (linked) "linked" else "not linked"} · Brain keys working: $working"
+        if (!ArchiveLink.isLinked(requireContext())) {
+            val working = store.all().count { it.status == BrainStatus.WORKING }
+            status.text = "Archive: not linked · Brain keys working: $working"
+            return
+        }
+        status.text = "Archive: checking… · Brain keys working: ${store.all().count { it.status == BrainStatus.WORKING }}"
+        worker.execute {
+            val pingErr = ArchiveLink.pingError(requireContext())
+            val linkedLabel = if (pingErr.isBlank()) "linked" else pingErr
+            val working = store.all().count { it.status == BrainStatus.WORKING } +
+                ArchiveLink.fetchBrainKeys(requireContext()).count { it.status == "working" }
+            activity?.runOnUiThread {
+                if (_ui == null) return@runOnUiThread
+                status.text = "Archive: $linkedLabel · Brain keys working: $working"
+            }
+        }
     }
 
     private fun render() {

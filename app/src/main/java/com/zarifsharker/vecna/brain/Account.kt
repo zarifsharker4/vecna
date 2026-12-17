@@ -35,7 +35,8 @@ object Account {
             if (token.isNotBlank()) {
                 val email = firstString(response, "email", email.trim())
                 val role = firstString(response, "role", "member")
-                ArchiveLink.saveAccount(context, endpoint(context), token, email, role)
+                val tag = firstString(response, "tag", "")
+                ArchiveLink.saveAccount(context, endpoint(context), token, email, role, tag)
                 SignInResult(true, token = token, code = code)
             } else {
                 SignInResult(false, message = "Sign-in failed.", code = code.ifBlank { "no_token" })
@@ -60,12 +61,14 @@ object Account {
         val response = post(context, accountUrl(context), body, token)
         if (response == null) return true // network failure: keep session
         if (!response.optBoolean("ok", false)) {
-            // Only a refused session (401) ends the link; other failures keep it alive.
-            return response.optString("code") != "unauthorized"
+            val code = response.optString("code")
+            // A refused session ends the link; other failures keep it alive. The token is never wiped here.
+            return code != "unauthorized" && code != "invalid_token"
         }
         val email = response.optString("email", ArchiveLink.email(context))
         val role = response.optString("role", ArchiveLink.role(context))
-        ArchiveLink.saveAccount(context, ArchiveLink.endpoint(context), token, email, role)
+        val tag = response.optString("tag", ArchiveLink.tag(context))
+        ArchiveLink.saveAccount(context, ArchiveLink.endpoint(context), token, email, role, tag)
         return true
     }
 
@@ -115,16 +118,13 @@ object Account {
                 connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
                 val code = connection.responseCode
                 if (code == 401) {
-                    ArchiveLink.clear(context)
-                    android.os.Handler(android.os.Looper.getMainLooper()).post {
-                        try {
-                            val i = android.content.Intent(context.applicationContext, com.zarifsharker.vecna.ui.AccountActivity::class.java)
-                                .putExtra(com.zarifsharker.vecna.ui.AccountActivity.EXTRA_GATE, true)
-                                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                            context.applicationContext.startActivity(i)
-                        } catch (_: Exception) { }
-                    }
-                    return org.json.JSONObject("{\"ok\":false,\"code\":\"unauthorized\",\"message\":\"The server refused the session.\"}")
+                    val stream = connection.errorStream
+                    val text = if (stream != null) BufferedReader(InputStreamReader(stream, Charsets.UTF_8)).use { it.readText() } else ""
+                    return if (text.isNotBlank()) {
+                        try { JSONObject(text) } catch (_: Exception) {
+                            org.json.JSONObject("{\"ok\":false,\"code\":\"unauthorized\",\"message\":\"The server refused the session.\"}")
+                        }
+                    } else org.json.JSONObject("{\"ok\":false,\"code\":\"unauthorized\",\"message\":\"The server refused the session.\"}")
                 }
                 if (code in 500..599 && attempt < maxAttempts) {
                     Thread.sleep(500L * attempt)

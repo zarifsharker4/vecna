@@ -28,7 +28,7 @@ class MainActivity : AppCompatActivity() {
                 val ok = com.zarifsharker.vecna.brain.Account.verify(this)
                 runOnUiThread {
                     if (!ok && !isFinishing) {
-                        com.zarifsharker.vecna.brain.Account.signOut(this)
+                        // Keep the saved token; let the user sign in again without wiping it.
                         startActivity(Intent(this, AccountActivity::class.java).putExtra(AccountActivity.EXTRA_GATE, true))
                         finish()
                     }
